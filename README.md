@@ -16,6 +16,7 @@ Stockcheck **liest nur** aus SelectLine und schreibt nie zurück.
   B-Ware/Beschädigungen hervorgehoben, filterbar.
 - **Verkaufsschein**: Auftragszettel für die Kasse (A4-Druck im Layout des Formulars „Grillverkauf“),
   direkt aus Artikel oder Seriennummer, mit Zubehör, Pflichtadresse bei Lieferung, Storno.
+  Preise brutto aus SelectLine (Netto-VK × MwSt., Standard `MWST_SATZ=19`), vom Verkäufer überschreibbar.
   Wird nur in Stockcheck gespeichert, nicht in SelectLine.
 - **Intelligente Suche**: verzeiht Tippfehler, vertauschte Buchstaben und ähnlich klingende Schreibweisen
   (Damerau-Levenshtein + Kölner Phonetik), versteht Umlaute und „11kg“ = „11 kg“. Zahlen werden nie

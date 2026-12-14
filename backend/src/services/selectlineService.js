@@ -140,6 +140,7 @@ const mapArticle = (a) => ({
   // Manche API-Versionen liefern den Gesamtbestand direkt am Artikel mit
   bestandArtikel: num(pick(a, ['Stock', 'StockAmount', 'StockQuantity', 'Bestand', 'TotalStock'])),
   inaktiv:       a?.Inactive === true || a?.IsInactive === true || a?.Inaktiv === true,
+  ...mapPreis(a),
   serienart:     serienart(pick(a, ['SerialNumberType', 'SerialChargeType', 'SerialBatchType', 'SerialNumberHandling', 'SerialType', 'BatchType', 'SerieCharge', 'SerienChargen'])),
   // Kennzahlen, die SelectLine am Artikel führt (Kopf der Lagermaske)
   kennzahlen: {
@@ -150,6 +151,29 @@ const mapArticle = (a) => ({
     gesperrt:   num(pick(a, ['LockedStock', 'BlockedStock', 'StockLocked', 'Sperrlagerbestand', 'BestandSperrlager'])),
   },
 });
+
+// Verkaufspreis. SelectLine führt den VK meist netto (z. B. 1.217,6471 € = 1.449 € brutto bei 19 %).
+// Für den Verkaufsschein an Endkunden wird der Bruttopreis gebraucht.
+const STANDARD_MWST = () => num(process.env.MWST_SATZ) ?? 19;
+const rund = (v) => (v === null ? null : Math.round(v * 100) / 100);
+function mapPreis(a) {
+  // Preislisten als Array (z. B. Prices: [{ Price, IsGross, PriceGroup }])
+  const liste = pick(a, ['Prices', 'SalesPrices', 'PriceList', 'Preise']);
+  const erster = Array.isArray(liste) && liste.length ? liste[0] : null;
+  let brutto = num(pick(a, ['SalesPriceGross', 'GrossSalesPrice', 'PriceGross', 'GrossPrice', 'RetailPrice', 'VKBrutto', 'Bruttopreis']));
+  let netto = num(pick(a, ['SalesPrice', 'SalesPriceNet', 'SalesPrice1', 'NetSalesPrice', 'Price', 'Price1', 'NetPrice', 'VK1', 'VKNetto', 'Verkaufspreis', 'ListPrice']));
+  if (brutto === null && netto === null && erster) {
+    const p = num(pick(erster, ['Price', 'Value', 'Amount', 'Preis']));
+    const istBrutto = erster.IsGross === true || erster.Gross === true || erster.Brutto === true;
+    if (istBrutto) brutto = p; else netto = p;
+  }
+  let mwst = num(pick(a, ['TaxRate', 'VatRate', 'SalesTaxRate', 'TaxPercent', 'MwSt', 'Steuersatz']));
+  if (mwst !== null && mwst > 0 && mwst < 1) mwst = mwst * 100; // 0.19 → 19
+  const satz = mwst ?? STANDARD_MWST();
+  if (brutto === null && netto !== null) brutto = netto * (1 + satz / 100);
+  if (netto === null && brutto !== null) netto = brutto / (1 + satz / 100);
+  return { preis: rund(brutto), preisNetto: netto === null ? null : Math.round(netto * 10000) / 10000, mwst: brutto === null ? null : satz };
+}
 
 // "Serie/Charge" am Artikel: Seriennummer, Charge oder keine.
 // SelectLine liefert das je nach Version als Text oder Zahl (0 = keine, 1 = Seriennummer, 2 = Charge).
@@ -481,6 +505,13 @@ const demo = (() => {
     ],
     'PRO665RSIBPSS-3': [],
   };
+  const DEMO_BRUTTO = {
+    '10011': 24.90, '10033': 64.90, '10005': 16.90, '20011': 39.00, '20033': 79.00, '30100': 19.95, '30110': 9.95,
+    '40001': 4.49, '50010': 34.50, '60001': 14.99, '10111': 26.90, '10211': 29.90, '30101': 19.95, '30120': 14.95,
+    '30130': 1.95, '30140': 24.90, '40002': 3.99, '40010': 29.95, '50002': 12.90, '50020': 45.00, '50030': 52.00,
+    '50040': 58.00, '60010': 9.99, '60020': 3.49, '70001': 199.00,
+    'RPS425RSIBPSS-2': 1449.00, 'RXT525SIBPSS-1': 1199.00, 'PRO665RSIBPSS-3': 2399.00,
+  };
   const ARTIKEL = [
     ['10011', 'Propangas 11 kg Füllung', 'Stk', '4006381333931'],
     ['10033', 'Propangas 33 kg Füllung', 'Stk', '4006381333948'],
@@ -512,6 +543,8 @@ const demo = (() => {
     ['PRO665RSIBPSS-3', 'Prestige PRO 665 RSIB Edelstahl', 'Stk', null],
   ].map(([artikelnummer, bezeichnung, einheit, ean]) => ({
     artikelnummer, bezeichnung, zusatz: null, einheit, ean, gruppe: null, bestandArtikel: null, inaktiv: false,
+    // Netto-VK wie in SelectLine, brutto = netto × 1,19
+    ...mapPreis({ SalesPrice: DEMO_BRUTTO[artikelnummer] != null ? DEMO_BRUTTO[artikelnummer] / 1.19 : null }),
   }));
   // deterministische "Zufalls"-Bestände je Artikel/Lager
   const seed = (s) => { let x = 2166136261; for (const c of s) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619) >>> 0; } return x % 9973; };

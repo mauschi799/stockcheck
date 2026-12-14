@@ -11,6 +11,7 @@ import { formatDate } from '../utils';
  * Die Spalte „bezahlt“ und die Zeilen unten bleiben leer: die füllen Kasse und Lager von Hand aus.
  */
 const MIN_ZEILEN = 8;
+const euro = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ADRESS_ZEILEN = 5;
 
 export default function VerkaufsscheinDruckPage() {
@@ -41,6 +42,8 @@ export default function VerkaufsscheinDruckPage() {
   const leerZeilen = Math.max(0, MIN_ZEILEN - s.positionen.length);
   // Drucklogo aus Whitelabel, sonst das Maxgas-Logo
   const logo = settings.logos?.print || '/maxgas-logo.png';
+  const hatPreise = s.positionen.some(p => p.einzelpreis !== null && p.einzelpreis !== undefined);
+  const gesamt = s.positionen.reduce((n, p) => n + (p.einzelpreis ?? 0) * p.menge, 0);
   const kreuz = (art: PositionArt, soll: PositionArt) => (art === soll ? '✕' : '');
 
   return (
@@ -80,18 +83,19 @@ export default function VerkaufsscheinDruckPage() {
 
         <table className="artikel">
           <colgroup>
-            <col style={{ width: '17%' }} /><col style={{ width: '35%' }} /><col style={{ width: '8.4%' }} />
-            <col style={{ width: '9.9%' }} /><col style={{ width: '9.9%' }} /><col style={{ width: '9.9%' }} /><col style={{ width: '9.9%' }} />
+            <col style={{ width: '15%' }} /><col style={{ width: '29%' }} /><col style={{ width: '7.4%' }} /><col style={{ width: '11.6%' }} />
+            <col style={{ width: '9.25%' }} /><col style={{ width: '9.25%' }} /><col style={{ width: '9.25%' }} /><col style={{ width: '9.25%' }} />
           </colgroup>
           <thead>
             <tr>
-              <th colSpan={4} className="ohne-rahmen" />
+              <th colSpan={5} className="ohne-rahmen" />
               <th colSpan={3} className="ankreuzen">bitte ankreuzen!!!!</th>
             </tr>
             <tr>
               <th className="nr">Artikel-Nr.</th>
               <th className="bez">Bezeichnung</th>
               <th className="menge">Menge</th>
+              <th className="preis">Preis €</th>
               <th className="klein">Abholung</th>
               <th className="klein">Lieferung</th>
               <th className="klein">mit&shy;genommen</th>
@@ -109,6 +113,14 @@ export default function VerkaufsscheinDruckPage() {
                   )}
                 </td>
                 <td className="menge">{p.menge.toLocaleString('de-DE')} {p.einheit}</td>
+                <td className="preis">
+                  {p.einzelpreis !== null && p.einzelpreis !== undefined ? (
+                    <>
+                      <div>{euro(p.einzelpreis * p.menge)}</div>
+                      {p.menge !== 1 && <div className="einzel">à {euro(p.einzelpreis)}</div>}
+                    </>
+                  ) : ''}
+                </td>
                 <td className="x">{kreuz(p.art, 'abholung')}</td>
                 <td className="x">{kreuz(p.art, 'lieferung')}</td>
                 <td className="x">{kreuz(p.art, 'mitgenommen')}</td>
@@ -116,8 +128,15 @@ export default function VerkaufsscheinDruckPage() {
               </tr>
             ))}
             {Array.from({ length: leerZeilen }).map((_, i) => (
-              <tr key={`leer-${i}`}><td /><td /><td /><td /><td /><td /><td /></tr>
+              <tr key={`leer-${i}`}><td /><td /><td /><td /><td /><td /><td /><td /></tr>
             ))}
+            {hatPreise && (
+              <tr className="summe">
+                <td colSpan={3} className="summe-text">Gesamtsumme inkl. MwSt.</td>
+                <td className="preis summe-wert">{euro(gesamt)}</td>
+                <td colSpan={4} className="ohne-rahmen" />
+              </tr>
+            )}
           </tbody>
         </table>
 
@@ -171,11 +190,17 @@ const DRUCK_CSS = `
   .artikel th.nr, .artikel th.bez { font-size: 13pt; font-weight: 700; }
   .artikel th.nr { text-align: center; }
   .artikel th.ankreuzen { background: #00b050; text-align: center; font-size: 13pt; font-weight: 700; height: 8mm; vertical-align: middle; }
-  .artikel th.klein { text-align: center; hyphens: manual; }
+  .artikel th.klein { text-align: center; hyphens: manual; font-size: 9pt; padding: 0 0.8mm 1mm; overflow-wrap: anywhere; }
   .artikel .menge { text-align: right; font-size: 10pt; white-space: nowrap; }
   .artikel th.menge { text-align: center; }
   .artikel td { height: 12.5mm; font-size: 11pt; }
   .artikel td.nr { font-size: 9pt; word-break: break-all; }
+  .artikel .preis { text-align: right; font-size: 10.5pt; white-space: nowrap; }
+  .artikel th.preis { text-align: center; }
+  .artikel .einzel { font-size: 8.5pt; color: #333; }
+  .artikel tr.summe td { height: 10mm; }
+  .artikel .summe-text { text-align: right; font-weight: 700; font-size: 11pt; border-left: none; border-bottom: none; }
+  .artikel .summe-wert { font-weight: 700; font-size: 12pt; border: 2px solid #000; }
   .x { text-align: center !important; font-size: 15pt !important; font-weight: 700; }
   .mono { font-family: Consolas, 'Courier New', monospace; }
   .sn { font-size: 9.5pt; margin-top: .5mm; }

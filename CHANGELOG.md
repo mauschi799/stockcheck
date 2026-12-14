@@ -5,6 +5,14 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.4.0] - 2026-12-14
+
+### Neu
+- Verkaufsschein mit Preisen: Der Verkaufspreis wird aus SelectLine übernommen (brutto inkl. MwSt.; führt SelectLine nur den Nettopreis, wird mit dem Steuersatz des Artikels hochgerechnet)
+- Der Verkäufer kann jeden Preis überschreiben. Ein geänderter Preis ist markiert, der SelectLine-Preis steht daneben und lässt sich mit „zurücksetzen“ wiederherstellen
+- Freie Positionen können einen eigenen Preis bekommen
+- Gesamtsumme im Formular und auf dem Ausdruck; auf dem Ausdruck neue Spalte „Preis €“ (bei mehreren Stück mit Einzelpreis)
+
 ## [1.3.2] - 2026-12-14
 
 ### Geändert

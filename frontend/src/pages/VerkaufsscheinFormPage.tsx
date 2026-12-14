@@ -8,7 +8,7 @@ import { stockApi, verkaufsscheinApi } from '../api';
 import { ArtikelBestand, BelegteSerie, Kunde, PositionArt, Suchtreffer, Verkaufsschein, VerkaufsPosition } from '../types';
 import { PageHeader, Card, Spinner, Button, Input } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
-import { cn, formatDate, ART_LABELS } from '../utils';
+import { cn, formatDate, formatEuro, parseEuro, ART_LABELS } from '../utils';
 
 const LEERER_KUNDE: Kunde = { name: '', zusatz: '', strasse: '', plzOrt: '', telefon: '' };
 const ARTEN: PositionArt[] = ['abholung', 'lieferung', 'mitgenommen'];
@@ -18,9 +18,10 @@ type Pos = Omit<VerkaufsPosition, 'art'> & { art: PositionArt | null; key: strin
 let keyZaehler = 0;
 const neueKey = () => `p${++keyZaehler}`;
 
-const ausArtikel = (a: { artikelnummer: string; bezeichnung: string; einheit?: string | null }): Pos => ({
+const ausArtikel = (a: { artikelnummer: string; bezeichnung: string; einheit?: string | null; preis?: number | null }): Pos => ({
   key: neueKey(), sl: !!a.artikelnummer, artikelnummer: a.artikelnummer, bezeichnung: a.bezeichnung, einheit: a.einheit || 'Stk',
   seriennummer: null, lagerNr: null, lagerName: null, bemerkung: null, menge: 1, art: null,
+  einzelpreis: a.preis ?? null, preisSelectLine: a.preis ?? null,
 });
 
 export default function VerkaufsscheinFormPage() {
@@ -76,6 +77,8 @@ export default function VerkaufsscheinFormPage() {
   }, [istNeu, params, qc]);
 
   const lieferung = positionen.some(p => p.art === 'lieferung');
+  const gesamt = positionen.reduce((s, p) => s + (p.einzelpreis ?? 0) * p.menge, 0);
+  const ohnePreis = positionen.filter(p => p.einzelpreis === null).length;
   const darfAendern = istNeu || isAdmin || schein?.erstelltVon === user?._id;
   const gesperrt = !darfAendern || !!schein?.storniert;
 
@@ -235,6 +238,12 @@ export default function VerkaufsscheinFormPage() {
                 gesperrt={gesperrt}
               />
             ))}
+            {positionen.length > 0 && (
+              <div className="flex items-baseline justify-end gap-3 px-1 pt-1">
+                <span className="text-sm text-slate-500">Gesamtsumme{ohnePreis > 0 && ` (${ohnePreis} Position${ohnePreis === 1 ? '' : 'en'} ohne Preis)`}</span>
+                <span className="text-lg font-bold text-slate-900 tabular-nums">{formatEuro(gesamt)}</span>
+              </div>
+            )}
             {zeigeFehler.positionen && <p className="text-xs text-red-600">{zeigeFehler.positionen}</p>}
             {zeigeFehler.art && <p className="text-xs text-red-600">{zeigeFehler.art}</p>}
 
@@ -329,6 +338,14 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
   const verfuegbareSerien = (data?.lager || []).flatMap(l =>
     l.positionen.filter(p => p.seriennummer).map(p => ({ ...p, lagerNr: l.lagerNr, lagerName: l.lagerName })));
   const [manuell, setManuell] = useState(false);
+
+  // Preis aus SelectLine übernehmen, sobald der Artikel geladen ist (nur wenn noch keiner bekannt ist)
+  const slPreis = data?.artikel.preis ?? null;
+  useEffect(() => {
+    if (!pos.sl || slPreis === null || pos.preisSelectLine !== null) return;
+    onChange({ preisSelectLine: slPreis, ...(pos.einzelpreis === null && { einzelpreis: slPreis }) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slPreis, pos.sl, pos.preisSelectLine]);
   const snUnbekannt = !!pos.seriennummer && !!data && !verfuegbareSerien.some(s => s.seriennummer === pos.seriennummer);
 
   const waehleSerie = (sn: string) => {
@@ -411,7 +428,8 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
       )}
 
       {/* Abholung / Lieferung / mitgenommen – wie "bitte ankreuzen" auf dem Formular */}
-      <div className="ml-9">
+      <div className="ml-9 flex flex-wrap items-start justify-between gap-3">
+      <div>
         <div className={cn('inline-flex rounded-xl border p-0.5 bg-slate-50', artFehler ? 'border-red-400' : 'border-slate-200')}>
           {ARTEN.map(a => (
             <button
@@ -429,6 +447,66 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
         </div>
         {artFehler && <span className="ml-2 text-xs text-red-600">{artFehler}</span>}
       </div>
+      <PreisFeld pos={pos} onChange={onChange} gesperrt={gesperrt} />
+      </div>
+    </div>
+  );
+}
+
+// Einzelpreis (brutto): aus SelectLine vorbelegt, vom Verkäufer überschreibbar
+function PreisFeld({ pos, onChange, gesperrt }: { pos: Pos; onChange: (teil: Partial<Pos>) => void; gesperrt: boolean }) {
+  const formatiert = (n: number | null) => (n === null ? '' : n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const [text, setText] = useState(formatiert(pos.einzelpreis));
+  const [fokus, setFokus] = useState(false);
+  // Von außen geänderten Preis übernehmen (z. B. wenn der SelectLine-Preis nachgeladen wurde)
+  useEffect(() => { if (!fokus) setText(formatiert(pos.einzelpreis)); }, [pos.einzelpreis, fokus]);
+  const wert = parseEuro(text);
+  const ungueltig = wert === undefined;
+  const geaendert = pos.preisSelectLine !== null && pos.einzelpreis !== null && Math.abs(pos.einzelpreis - pos.preisSelectLine) >= 0.005;
+
+  return (
+    <div className="text-right">
+      <div className="flex items-center justify-end gap-2">
+        <span className="text-xs text-slate-500">Einzelpreis</span>
+        <div className="relative w-32">
+          <input
+            value={text}
+            inputMode="decimal"
+            disabled={gesperrt}
+            onFocus={() => setFokus(true)}
+            onChange={e => {
+              setText(e.target.value);
+              const v = parseEuro(e.target.value);
+              if (v !== undefined) onChange({ einzelpreis: v });
+            }}
+            onBlur={() => { setFokus(false); if (!ungueltig) setText(formatiert(pos.einzelpreis)); }}
+            placeholder="0,00"
+            className={cn(
+              'w-full pl-3 pr-7 py-2 border rounded-xl text-sm text-right tabular-nums focus:outline-none focus:ring-2 focus:ring-orange-400',
+              ungueltig ? 'border-red-400 bg-red-50/40' : geaendert ? 'border-amber-300 bg-amber-50/50' : 'border-slate-200'
+            )}
+            aria-label="Einzelpreis brutto"
+          />
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">€</span>
+        </div>
+      </div>
+      {ungueltig && <p className="text-xs text-red-600 mt-1">Ungültiger Preis</p>}
+      {pos.menge !== 1 && pos.einzelpreis !== null && (
+        <p className="text-xs text-slate-600 mt-1">{pos.menge.toLocaleString('de-DE')} × = <strong className="tabular-nums">{formatEuro(pos.einzelpreis * pos.menge)}</strong></p>
+      )}
+      {geaendert ? (
+        <p className="text-xs text-amber-700 mt-1">
+          SelectLine: {formatEuro(pos.preisSelectLine)}
+          {!gesperrt && (
+            <button type="button" onClick={() => { onChange({ einzelpreis: pos.preisSelectLine }); setText(formatiert(pos.preisSelectLine)); }}
+              className="ml-2 underline hover:text-amber-900">zurücksetzen</button>
+          )}
+        </p>
+      ) : pos.preisSelectLine !== null ? (
+        <p className="text-[11px] text-slate-400 mt-1">Preis aus SelectLine, inkl. MwSt.</p>
+      ) : pos.sl ? (
+        <p className="text-[11px] text-slate-400 mt-1">kein Preis in SelectLine</p>
+      ) : null}
     </div>
   );
 }

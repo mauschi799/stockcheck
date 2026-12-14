@@ -16,6 +16,8 @@ const positionSchema = new mongoose.Schema({
   menge:         { type: Number, default: 1, min: 0.001 },
   einheit:       { type: String, default: 'Stk' },
   art:           { type: String, enum: ARTEN, required: true },
+  einzelpreis:   { type: Number, default: null, min: 0 },   // brutto, vom Verkäufer überschreibbar
+  preisSelectLine: { type: Number, default: null },          // Brutto-VK aus SelectLine zum Zeitpunkt der Erfassung
 }, { _id: false });
 
 const verkaufsscheinSchema = new mongoose.Schema({

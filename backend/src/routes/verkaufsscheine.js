@@ -10,6 +10,14 @@ const { createAuditLog } = require('../services/auditService');
 const router = express.Router();
 router.use(auth);
 
+// Preis: leer → null, sonst auf Cent gerundet (Komma oder Punkt erlaubt)
+const preis = (v) => {
+  if (v === null || v === undefined || v === '') return null;
+  const t = String(v).trim();
+  // "1.449,00" (deutsch) oder "1449.00"
+  const n = typeof v === 'number' ? v : parseFloat(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);
+  return Number.isFinite(n) && n >= 0 && n < 1e7 ? Math.round(n * 100) / 100 : null;
+};
 const text = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 // Eingaben bereinigen und prüfen. Liefert { daten } oder { fehler }.
@@ -30,6 +38,8 @@ function pruefe(body) {
       menge: Number(p.menge) > 0 ? Math.min(Number(p.menge), 99999) : 1,
       einheit: text(p.einheit, 20) || 'Stk',
       art: Verkaufsschein.ARTEN.includes(p.art) ? p.art : null,
+      einzelpreis: preis(p.einzelpreis),
+      preisSelectLine: preis(p.preisSelectLine),
     }))
     .filter(p => p.bezeichnung || p.artikelnummer)
     .map(p => ({ ...p, bezeichnung: p.bezeichnung || p.artikelnummer }));

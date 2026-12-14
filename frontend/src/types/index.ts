@@ -25,6 +25,9 @@ export interface Artikel {
   ean: string | null;
   gruppe: string | number | null;
   serienart?: 'seriennummer' | 'charge' | null;
+  preis?: number | null;       // Brutto-VK aus SelectLine
+  preisNetto?: number | null;
+  mwst?: number | null;
 }
 
 export interface Kurzbestand {
@@ -92,6 +95,8 @@ export interface VerkaufsPosition {
   menge: number;
   einheit: string;
   art: PositionArt;
+  einzelpreis: number | null;      // brutto, vom Verkäufer überschreibbar
+  preisSelectLine: number | null;  // Brutto-VK aus SelectLine bei Erfassung
 }
 
 export interface Kunde {

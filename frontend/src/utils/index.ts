@@ -23,6 +23,17 @@ export const formatTime = (date: string | Date) =>
 export const formatMenge = (n: number | null | undefined) =>
   n === null || n === undefined ? '–' : n.toLocaleString('de-DE', { maximumFractionDigits: 3 });
 
+export const formatEuro = (n: number | null | undefined) =>
+  n === null || n === undefined ? '–' : n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+
+// Eingabe wie "1.449,00", "1449,5" oder "1449.50" → Zahl (leer → null, ungültig → undefined)
+export const parseEuro = (t: string): number | null | undefined => {
+  const s = t.replace(/[€\s]/g, '');
+  if (!s) return null;
+  const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : undefined;
+};
+
 // Ampel für verfügbaren Bestand
 export type Ampel = 'leer' | 'knapp' | 'ok' | 'unbekannt';
 export const ampel = (verfuegbar: number | null | undefined, mindestbestand?: number | null): Ampel => {
