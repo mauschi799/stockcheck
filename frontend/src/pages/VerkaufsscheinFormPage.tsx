@@ -678,7 +678,7 @@ function PreisFeld({ pos, onChange, gesperrt }: { pos: Pos; onChange: (teil: Par
   const wert = parseEuro(text);
   const ungueltig = wert === undefined;
   const geaendert = pos.preisSelectLine !== null && pos.einzelpreis !== null && Math.abs(pos.einzelpreis - pos.preisSelectLine) >= 0.005;
-  const quelle = pos.typ === 'aufbau' ? 'Pauschale' : 'SelectLine';
+  const quelle = 'SelectLine';
 
   return (
     <div className="text-right">

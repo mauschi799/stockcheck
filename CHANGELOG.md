@@ -5,6 +5,11 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.1.1] - 2026-12-14
+
+### Geändert
+- Der Aufbau-Preis kommt jetzt aus SelectLine (Artikel 109110) statt aus einer festen Pauschale
+
 ## [1.1.0] - 2026-12-14
 
 ### Neu

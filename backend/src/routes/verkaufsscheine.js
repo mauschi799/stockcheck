@@ -160,12 +160,16 @@ const aufbauPreis = () => {
 };
 
 // GET /api/verkaufsscheine/konfig – Aufbaupauschale, Standort, Lieferzonen mit Preisen
+// Aufbau: Preis und Bezeichnung aus SelectLine (Artikel 109110); AUFBAU_PREIS nur, falls SelectLine nichts liefert
 router.get('/konfig', async (req, res) => {
   try {
+    const aufbauNr = process.env.AUFBAU_ARTIKELNUMMER || '109110';
+    let aufbau = null;
+    try { aufbau = await selectline.getArticle(aufbauNr); } catch { /* SelectLine nicht erreichbar */ }
     res.json({
-      aufbauPreis: aufbauPreis(),
-      aufbauBezeichnung: process.env.AUFBAU_BEZEICHNUNG || 'Aufbau',
-      aufbauArtikelnummer: process.env.AUFBAU_ARTIKELNUMMER || '109110',
+      aufbauPreis: aufbau?.preis ?? aufbauPreis(),
+      aufbauBezeichnung: process.env.AUFBAU_BEZEICHNUNG || aufbau?.bezeichnung || 'Aufbau',
+      aufbauArtikelnummer: aufbauNr,
       standort: geo.standort().name,
       zonen: await Promise.all(geo.lieferzonen().map(zonenArtikel)),
       weiter: await weiterArtikel(),

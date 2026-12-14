@@ -17,7 +17,7 @@ Stockcheck **liest nur** aus SelectLine und schreibt nie zurück.
 - **Verkaufsschein**: Auftragszettel für die Kasse (A4-Druck im Layout des Formulars „Grillverkauf“),
   direkt aus Artikel oder Seriennummer, mit Zubehör, Pflichtadresse bei Lieferung, Storno.
   Preise brutto aus SelectLine (Netto-VK × MwSt., Standard `MWST_SATZ=19`), vom Verkäufer überschreibbar.
-  Aufbau als Pauschale (`AUFBAU_PREIS=80`, Artikel 109110). Bei Lieferung wird der Umkreis (Luftlinie) vom Standort
+  Aufbau als Pauschale (Artikel 109110, Preis aus SelectLine; `AUFBAU_PREIS` nur als Ersatz). Bei Lieferung wird der Umkreis (Luftlinie) vom Standort
   Bengel zum Kundenort ermittelt und die Lieferzone eingefügt (`LIEFERZONEN=10:108110,30:108130,50:108150`, darüber
   `LIEFERUNG_WEITER_ARTIKEL=108199` ohne Preis). Für die Ortsbestimmung geht nur „PLZ Ort“ an
   OpenStreetMap Nominatim (gedrosselt, Orte werden in MongoDB zwischengespeichert); der Server braucht dafür
