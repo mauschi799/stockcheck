@@ -67,3 +67,12 @@ export const ART_LABELS: Record<string, string> = {
   lieferung: 'Lieferung',
   mitgenommen: 'mitgenommen',
 };
+
+// Lieferhinweis für Verkaufsscheine ohne Wunschtermin
+export const LIEFERZEIT_STANDARD = 'Lieferung voraussichtlich innerhalb der nächsten 4 Wochen';
+
+// "2027-01-12" → "Di., 12.01.2027"
+export const formatTermin = (t: string) => {
+  const d = new Date(`${t}T12:00:00`);
+  return isNaN(d.getTime()) ? t : d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
+};

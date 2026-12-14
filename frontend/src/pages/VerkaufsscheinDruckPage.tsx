@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { verkaufsscheinApi } from '../api';
 import { Verkaufsschein, PositionArt } from '../types';
 import { useBrandStore } from '../store/brandStore';
-import { formatDate } from '../utils';
+import { formatDate, formatTermin, LIEFERZEIT_STANDARD } from '../utils';
 
 /**
  * A4-Ausdruck des Verkaufsscheins, aufgebaut wie das bisherige Papierformular „Grillverkauf“.
@@ -47,6 +47,7 @@ export default function VerkaufsscheinDruckPage() {
   const logo = settings.logos?.print || '/maxgas-logo.png';
   const hatPreise = s.positionen.some(p => p.einzelpreis !== null && p.einzelpreis !== undefined);
   const gesamt = s.positionen.reduce((n, p) => n + (p.einzelpreis ?? 0) * p.menge, 0);
+  const geliefert = s.positionen.some(p => p.art === 'lieferung' || p.typ === 'lieferung');
   const kreuz = (art: PositionArt | null, soll: PositionArt) => (art === soll ? '✕' : '');
 
   return (
@@ -146,6 +147,13 @@ export default function VerkaufsscheinDruckPage() {
           </tbody>
         </table>
 
+        {geliefert && (
+          <div className="termin">
+            <strong>Liefertermin:</strong>{' '}
+            {s.wunschtermin ? <>Wunschtermin <strong>{formatTermin(s.wunschtermin)}</strong></> : LIEFERZEIT_STANDARD}
+            {s.terminHinweis && <> · {s.terminHinweis}</>}
+          </div>
+        )}
         {s.notiz && <div className="notiz"><strong>Notiz:</strong> {s.notiz}</div>}
 
         <div className="fuss">
@@ -213,6 +221,7 @@ const DRUCK_CSS = `
   .x { text-align: center !important; font-size: 15pt !important; font-weight: 700; }
   .mono { letter-spacing: .2px; }
   .sn { font-size: 9.5pt; margin-top: .5mm; }
+  .termin { margin-top: 4mm; font-size: 11pt; border: 1.5px solid #000; padding: 2mm 2.5mm; }
   .notiz { margin-top: 4mm; font-size: 10.5pt; border: 1px solid #000; padding: 2mm; }
   .fuss { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 9mm; }
   .linien { width: 55%; }

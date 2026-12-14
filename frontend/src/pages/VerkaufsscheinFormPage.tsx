@@ -11,7 +11,7 @@ import {
 } from '../types';
 import { PageHeader, Card, Spinner, Button, Input } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
-import { cn, formatDate, formatEuro, parseEuro, ART_LABELS } from '../utils';
+import { cn, formatDate, formatEuro, formatTermin, parseEuro, ART_LABELS, LIEFERZEIT_STANDARD } from '../utils';
 
 const LEERER_KUNDE: Kunde = { name: '', zusatz: '', strasse: '', plzOrt: '', telefon: '' };
 const ARTEN: PositionArt[] = ['abholung', 'lieferung', 'mitgenommen'];
@@ -48,6 +48,7 @@ const aufbauPos = (k: VerkaufsKonfig): Pos => ({
 // Ware zuerst, dann Aufbau, dann Lieferung
 const RANG = { artikel: 0, aufbau: 1, lieferung: 2 } as const;
 const ordne = (ps: Pos[]) => ps.map((p, i) => [p, i] as const).sort((a, b) => RANG[a[0].typ] - RANG[b[0].typ] || a[1] - b[1]).map(x => x[0]);
+const heute = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 const formatKm = (km: number) => km.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 
 export default function VerkaufsscheinFormPage() {
@@ -65,6 +66,8 @@ export default function VerkaufsscheinFormPage() {
   const [karton, setKarton] = useState(false);
   const [notiz, setNotiz] = useState('');
   const [entfernungKm, setEntfernungKm] = useState<number | null>(null);
+  const [wunschtermin, setWunschtermin] = useState('');
+  const [terminHinweis, setTerminHinweis] = useState('');
   // Verkäufer hat die Lieferposition entfernt: nicht wieder automatisch einfügen
   const [lieferEntfernt, setLieferEntfernt] = useState(false);
   // PLZ/Ort, für den die Lieferzone zuletzt übernommen wurde
@@ -89,6 +92,8 @@ export default function VerkaufsscheinFormPage() {
     setPositionen(ps);
     setAufbau(schein.aufbau); setKarton(schein.karton); setNotiz(schein.notiz || '');
     setEntfernungKm(schein.entfernungKm ?? null);
+    setWunschtermin(schein.wunschtermin || '');
+    setTerminHinweis(schein.terminHinweis || '');
     // Gespeicherte Lieferposition nicht beim Öffnen überschreiben; ältere Scheine ohne Lieferposition nicht ergänzen
     const hatLieferpos = ps.some(p => p.typ === 'lieferung');
     zoneFuer.current = hatLieferpos ? schein.kunde.plzOrt.trim() : null;
@@ -226,6 +231,8 @@ export default function VerkaufsscheinFormPage() {
       const daten = {
         kunde, aufbau, karton, notiz,
         entfernungKm: lieferung ? entfernungKm : null,
+        wunschtermin: lieferung && wunschtermin ? wunschtermin : null,
+        terminHinweis: lieferung ? terminHinweis : '',
         positionen: ordne(positionen).map(({ key, sl, ...p }) => p),
       };
       return istNeu ? verkaufsscheinApi.erstellen(daten) : verkaufsscheinApi.aendern(id!, daten);
@@ -336,6 +343,31 @@ export default function VerkaufsscheinFormPage() {
               <p className="flex items-center gap-1.5 text-xs text-slate-500">
                 <Truck className="w-3.5 h-3.5" /> Mindestens ein Artikel wird geliefert: Adresse und Telefon sind Pflicht.
               </p>
+            )}
+            {lieferung && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Feld label="Wunschtermin Lieferung" hinweis="optional">
+                    <div className="flex items-center gap-2">
+                      <Input type="date" value={wunschtermin} min={istNeu ? heute() : undefined} onChange={e => setWunschtermin(e.target.value)} aria-label="Wunschtermin" />
+                      {wunschtermin && !gesperrt && (
+                        <button type="button" onClick={() => setWunschtermin('')} className="text-xs text-slate-500 hover:text-red-600 whitespace-nowrap">entfernen</button>
+                      )}
+                    </div>
+                  </Feld>
+                  <Feld label="Hinweis zum Termin" hinweis="optional">
+                    <Input value={terminHinweis} onChange={e => setTerminHinweis(e.target.value)} maxLength={80} placeholder="z. B. vormittags, vorher anrufen" aria-label="Hinweis zum Termin" />
+                  </Feld>
+                </div>
+                <p className="text-xs text-slate-600">
+                  Auf dem Verkaufsschein: <strong>{wunschtermin ? `Wunschtermin ${formatTermin(wunschtermin)}` : LIEFERZEIT_STANDARD}</strong>
+                  {terminHinweis.trim() && <> · {terminHinweis.trim()}</>}
+                </p>
+                {wunschtermin && wunschtermin < heute() && (
+                  <p className="text-xs text-amber-700">Der Wunschtermin liegt in der Vergangenheit.</p>
+                )}
+                {zeigeFehler.wunschtermin && <p className="text-xs text-red-600">{zeigeFehler.wunschtermin}</p>}
+              </div>
             )}
           </Card>
 

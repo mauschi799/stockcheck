@@ -37,6 +37,9 @@ const verkaufsscheinSchema = new mongoose.Schema({
   aufbau:     { type: Boolean, default: false },
   // Luftlinie Standort → Kundenort zum Zeitpunkt der Erfassung (für die Lieferzone)
   entfernungKm: { type: Number, default: null },
+  // Wunschtermin des Kunden für die Lieferung (JJJJ-MM-TT), leer = voraussichtlich innerhalb von 4 Wochen
+  wunschtermin: { type: String, default: null },
+  terminHinweis: { type: String, trim: true, default: '' },   // z. B. „vormittags“
   karton:     { type: Boolean, default: false },
   notiz:      { type: String, trim: true, default: '' },
   storniert:  { type: Boolean, default: false },

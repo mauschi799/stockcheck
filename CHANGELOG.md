@@ -5,6 +5,12 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.6.0] - 2026-12-14
+
+### Neu
+- Wunschtermin für Lieferungen: Bei einer Lieferung kann ein Wunschtermin und ein kurzer Hinweis (z. B. „vormittags“) eingetragen werden
+- Ohne Wunschtermin steht auf dem Verkaufsschein „Lieferung voraussichtlich innerhalb der nächsten 4 Wochen“
+
 ## [1.5.1] - 2026-12-14
 
 ### Geändert

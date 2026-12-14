@@ -120,6 +120,8 @@ export interface Verkaufsschein {
   karton: boolean;
   notiz: string;
   entfernungKm?: number | null;
+  wunschtermin?: string | null;   // JJJJ-MM-TT
+  terminHinweis?: string;
   storniert: boolean;
   erstelltVon: string;
   erstelltVonName: string;

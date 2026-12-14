@@ -54,6 +54,14 @@ function pruefe(body) {
   // Wie auf dem Papierformular: je Artikel ankreuzen, wie er zum Kunden kommt
   const ohneArt = positionen.find(p => p.typ === 'artikel' && !p.art);
   if (ohneArt) fehler.art = `Bei „${ohneArt.bezeichnung}“ Abholung, Lieferung oder mitgenommen wählen`;
+  const geliefert = positionen.some(p => p.art === 'lieferung' || p.typ === 'lieferung');
+  let wunschtermin = null;
+  if (geliefert && body.wunschtermin) {
+    const t = String(body.wunschtermin).slice(0, 10);
+    const d = new Date(`${t}T12:00:00Z`);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(t) && !isNaN(d) && d.toISOString().slice(0, 10) === t) wunschtermin = t;
+    else fehler.wunschtermin = 'Wunschtermin ist kein gültiges Datum';
+  }
   if (positionen.some(p => p.typ === 'lieferung' && p.einzelpreis === null)) fehler.lieferpreis = 'Bitte einen Lieferpreis eintragen';
   // Bei Lieferung wird die vollständige Adresse gebraucht
   if (positionen.some(p => p.art === 'lieferung' || p.typ === 'lieferung')) {
@@ -68,6 +76,8 @@ function pruefe(body) {
       aufbau: !!body.aufbau || positionen.some(p => p.typ === 'aufbau'),
       karton: !!body.karton,
       notiz: text(body.notiz, 1000),
+      wunschtermin,
+      terminHinweis: geliefert ? text(body.terminHinweis, 80) : '',
       entfernungKm: Number.isFinite(Number(body.entfernungKm)) && body.entfernungKm !== null && body.entfernungKm !== ''
         ? Math.round(Number(body.entfernungKm) * 10) / 10 : null,
     },
