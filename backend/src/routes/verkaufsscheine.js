@@ -108,11 +108,27 @@ async function belegteSerien(seriennummern, ausserId = null) {
   return treffer;
 }
 
-// GET /api/verkaufsscheine?q=&seite=
+// Beginn des heutigen Tages in Deutschland (unabhängig von der Zeitzone des Servers)
+const heuteBeginn = () => {
+  const jetzt = new Date();
+  const berlin = new Date(jetzt.toLocaleString('en-US', { timeZone: 'Europe/Berlin' }));
+  const versatz = jetzt.getTime() - berlin.getTime();
+  berlin.setHours(0, 0, 0, 0);
+  return new Date(berlin.getTime() + versatz);
+};
+
+// GET /api/verkaufsscheine?q=&seite=&ansicht=alle|meine|lieferungen|heute
 router.get('/', async (req, res) => {
   try {
     const q = text(req.query.q, 100);
     const filter = {};
+    const ansicht = String(req.query.ansicht || 'alle');
+    if (ansicht === 'meine') filter.erstelltVon = req.user._id;
+    if (ansicht === 'heute') filter.datum = { $gte: heuteBeginn() };
+    if (ansicht === 'lieferungen') {
+      filter.storniert = { $ne: true };
+      filter.$and = [{ $or: [{ 'positionen.art': 'lieferung' }, { 'positionen.typ': 'lieferung' }] }];
+    }
     if (q) {
       const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.$or = [

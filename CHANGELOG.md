@@ -5,6 +5,19 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.4.0] - 2026-12-14
+
+### Neu
+- Anmeldung: Die zuletzt auf dem Gerät angemeldeten Kollegen erscheinen als Kacheln – antippen, PIN eingeben, fertig. Über das × lässt sich jemand vom Gerät entfernen.
+- Bestandsabfrage: Die zuletzt angesehenen Artikel stehen auf der Startseite und sind mit einem Antippen wieder offen.
+- Verkaufsscheine: Filter „Meine“, „Heute“ und „Lieferungen“; in der Liste stehen jetzt Gesamtbetrag und Wunschtermin.
+
+### Geändert
+- Neue Artikel auf dem Verkaufsschein sind auf „Abholung“ vorbelegt; wer „Lieferung“ oder „mitgenommen“ wählt, bekommt das für die weiteren Artikel gleich mit.
+- Der Aufbau wird nur noch unter „Sonstiges“ angehakt (der doppelte Link ist entfallen).
+- Name, Straße und Ort beginnen auf dem iPad automatisch bei jedem Wort groß.
+- Größere Tippflächen für Knöpfe, Häkchen, Löschen und Suchtreffer.
+
 ## [1.3.1] - 2026-12-14
 
 ### Geändert

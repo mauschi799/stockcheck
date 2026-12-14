@@ -1,17 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Search, PackageSearch, ChevronRight, AlertTriangle, Info, X, Sparkles } from 'lucide-react';
+import { Search, PackageSearch, ChevronRight, AlertTriangle, Info, X, Sparkles, History } from 'lucide-react';
 import { stockApi } from '../api';
 import { Suchtreffer } from '../types';
 import { PageHeader, Card, EmptyState, Spinner, AmpelBadge } from '../components/ui';
 import { formatMenge } from '../utils';
+import { useAuthStore } from '../store/authStore';
+import { ladeZuletzt, leereZuletzt, ZuletztArtikel } from '../utils/zuletzt';
+
+const wannGesehen = (zeit: number) => {
+  const min = Math.round((Date.now() - zeit) / 60000);
+  if (min < 1) return 'gerade eben';
+  if (min < 60) return `vor ${min} Min.`;
+  const std = Math.round(min / 60);
+  if (std < 24) return `vor ${std} Std.`;
+  const tage = Math.round(std / 24);
+  return tage === 1 ? 'gestern' : `vor ${tage} Tagen`;
+};
 
 export default function BestandSuchePage() {
   const [params, setParams] = useSearchParams();
   const urlQ = params.get('q') || '';
   const [eingabe, setEingabe] = useState(urlQ);
   const inputRef = useRef<HTMLInputElement>(null);
+  const userId = useAuthStore(s => s.user?._id);
+  const [zuletzt, setZuletzt] = useState<ZuletztArtikel[]>(() => ladeZuletzt(userId));
 
   // Suchbegriff mit kurzer Verzögerung in die URL übernehmen: so bleibt die
   // Trefferliste beim Zurück-Navigieren aus der Artikelansicht erhalten.
@@ -59,7 +73,7 @@ export default function BestandSuchePage() {
           {eingabe && (
             <button
               onClick={() => { setEingabe(''); setParams({}, { replace: true }); inputRef.current?.focus(); }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 flex items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100"
               aria-label="Suche leeren"
             >
               <X className="w-4 h-4" />
@@ -81,7 +95,40 @@ export default function BestandSuchePage() {
           </div>
         )}
 
-        {suche.length < 2 ? (
+        {suche.length < 2 && zuletzt.length > 0 ? (
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-2 border-b border-slate-100">
+              <span className="flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                <History className="w-4 h-4" /> Zuletzt angesehen
+              </span>
+              <button
+                type="button"
+                onClick={() => { leereZuletzt(userId); setZuletzt([]); }}
+                className="min-h-[40px] px-2 text-xs text-slate-400 hover:text-slate-600"
+              >
+                Liste leeren
+              </button>
+            </div>
+            <ul className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 divide-slate-100">
+              {zuletzt.map(a => (
+                <li key={a.artikelnummer} className="md:border-b md:odd:border-r border-slate-100">
+                  <Link
+                    to={`/bestand/${encodeURIComponent(a.artikelnummer)}`}
+                    className="flex items-center gap-3 px-4 py-3 min-h-[56px] hover:bg-slate-50 active:bg-orange-50 transition-colors"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-slate-900 truncate">{a.bezeichnung || a.artikelnummer}</div>
+                      <div className="text-xs text-slate-500 truncate">
+                        <span className="font-mono">{a.artikelnummer}</span> · {wannGesehen(a.zeit)}
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-300 flex-shrink-0" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : suche.length < 2 ? (
           <Card>
             <EmptyState icon={PackageSearch} message="Suchbegriff eingeben, um den Bestand eines Artikels abzufragen" />
           </Card>

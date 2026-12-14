@@ -89,7 +89,8 @@ export const brandApi = {
 
 // Verkaufsscheine
 export const verkaufsscheinApi = {
-  liste: (q = '', seite = 1) => api.get('/verkaufsscheine', { params: { q: q || undefined, seite } }).then(r => r.data),
+  liste: (q = '', seite = 1, ansicht = 'alle') =>
+    api.get('/verkaufsscheine', { params: { q: q || undefined, seite, ansicht: ansicht !== 'alle' ? ansicht : undefined } }).then(r => r.data),
   get: (id: string) => api.get(`/verkaufsscheine/${id}`).then(r => r.data),
   erstellen: (daten: any) => api.post('/verkaufsscheine', daten).then(r => r.data),
   aendern: (id: string, daten: any) => api.put(`/verkaufsscheine/${id}`, daten).then(r => r.data),

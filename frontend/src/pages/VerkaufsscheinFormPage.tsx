@@ -65,6 +65,9 @@ export default function VerkaufsscheinFormPage() {
 
   const [kunde, setKunde] = useState<Kunde>(LEERER_KUNDE);
   const [positionen, setPositionen] = useState<Pos[]>([]);
+  // Abholung/Lieferung/mitgenommen für neue Artikel: Abholung, danach die zuletzt gewählte Art
+  const [standardArt, setStandardArt] = useState<PositionArt>('abholung');
+  const mitArt = (p: Pos): Pos => (p.typ === 'artikel' && !p.art ? { ...p, art: standardArt } : p);
   const [aufbau, setAufbau] = useState(false);
   const [karton, setKarton] = useState(false);
   const [notiz, setNotiz] = useState('');
@@ -121,9 +124,9 @@ export default function VerkaufsscheinFormPage() {
           const q = l?.positionen.find(x => x.seriennummer === sn);
           Object.assign(p, { seriennummer: sn, lagerNr: l?.lagerNr ?? lager, lagerName: l?.lagerName ?? null, bemerkung: q?.bemerkung ?? null });
         }
-        setPositionen([p]);
+        setPositionen([{ ...p, art: 'abholung' }]);
       })
-      .catch(() => setPositionen([{ ...ausArtikel({ artikelnummer: nr, bezeichnung: nr }), seriennummer: sn }]));
+      .catch(() => setPositionen([{ ...ausArtikel({ artikelnummer: nr, bezeichnung: nr }), seriennummer: sn, art: 'abholung' }]));
   }, [istNeu, params, qc]);
 
   const { data: konfig } = useQuery<VerkaufsKonfig>({
@@ -416,22 +419,22 @@ export default function VerkaufsscheinFormPage() {
             <h2 className="font-semibold text-slate-800 text-sm">Kunde</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Feld label="Vor- und Nachname" pflicht fehler={zeigeFehler.name} className="sm:col-span-2">
-                <Input value={kunde.name} onChange={setzeKunde('name')} placeholder="z. B. Max Mustermann" autoComplete="off" />
+                <Input value={kunde.name} onChange={setzeKunde('name')} placeholder="z. B. Max Mustermann" autoComplete="off" autoCapitalize="words" autoCorrect="off" enterKeyHint="next" />
               </Feld>
               <Feld label="Zusatz" hinweis="optional, z. B. Firma oder c/o" className="sm:col-span-2">
-                <Input value={kunde.zusatz} onChange={setzeKunde('zusatz')} autoComplete="off" />
+                <Input value={kunde.zusatz} onChange={setzeKunde('zusatz')} autoComplete="off" autoCapitalize="words" enterKeyHint="next" />
               </Feld>
               <Feld label="Straße und Hausnummer" pflicht={lieferung} fehler={zeigeFehler.strasse}>
-                <Input ref={strasseFeld} value={kunde.strasse} onChange={setzeKunde('strasse')} autoComplete="off" />
+                <Input ref={strasseFeld} value={kunde.strasse} onChange={setzeKunde('strasse')} autoComplete="off" autoCapitalize="words" autoCorrect="off" enterKeyHint="next" />
               </Feld>
               <Feld label="PLZ und Ort" pflicht={lieferung} fehler={zeigeFehler.plzOrt}>
-                <Input value={kunde.plzOrt} onChange={setzeKunde('plzOrt')} placeholder="z. B. 54538 Bengel" autoComplete="off" />
+                <Input value={kunde.plzOrt} onChange={setzeKunde('plzOrt')} placeholder="z. B. 54538 Bengel" autoComplete="off" autoCapitalize="words" autoCorrect="off" enterKeyHint="next" />
               </Feld>
               <Feld label="Telefon" hinweis={lieferung ? 'oder E-Mail' : undefined} pflicht={lieferung && !kunde.email.trim()} fehler={zeigeFehler.telefon}>
-                <Input value={kunde.telefon} onChange={setzeKunde('telefon')} type="tel" autoComplete="off" />
+                <Input value={kunde.telefon} onChange={setzeKunde('telefon')} type="tel" autoComplete="off" enterKeyHint="next" />
               </Feld>
               <Feld label="E-Mail" hinweis={lieferung ? 'oder Telefon' : 'optional'} pflicht={lieferung && !kunde.telefon.trim()} fehler={zeigeFehler.email}>
-                <Input value={kunde.email} onChange={setzeKunde('email')} type="email" inputMode="email" autoComplete="off" placeholder="name@beispiel.de" />
+                <Input value={kunde.email} onChange={setzeKunde('email')} type="email" inputMode="email" autoComplete="off" autoCapitalize="none" autoCorrect="off" placeholder="name@beispiel.de" />
               </Feld>
             </div>
             {lieferung && (
@@ -476,7 +479,7 @@ export default function VerkaufsscheinFormPage() {
                 belegt={belegt.filter(b => b.seriennummer === p.seriennummer)}
                 doppeltImFormular={!!p.seriennummer && doppeltImFormular.includes(p.seriennummer)}
                 artFehler={zeigeFehler[`art-${p.key}`]}
-                onChange={teil => aendere(p.key, teil)}
+                onChange={teil => { if (teil.art) setStandardArt(teil.art); aendere(p.key, teil); }}
                 onRemove={() => entferne(p.key)}
                 gesperrt={gesperrt}
               />
@@ -506,10 +509,7 @@ export default function VerkaufsscheinFormPage() {
 
             {!gesperrt && (
               <ArtikelHinzufuegen
-                onAdd={p => setPositionen(ps => [...ps, p])}
-                aufbau={aufbau}
-                aufbauPreis={konfig?.aufbauPreis}
-                onAufbau={() => setzeAufbau(true)}
+                onAdd={p => setPositionen(ps => [...ps, mitArt(p)])}
                 leer={positionen.length === 0}
               />
             )}
@@ -600,7 +600,8 @@ function Feld({ label, pflicht, hinweis, fehler, className, children }: {
 
 function Haken({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+    <label className={cn('flex items-center gap-2.5 min-h-[44px] px-3 rounded-xl border text-sm cursor-pointer select-none transition-colors',
+      checked ? 'border-orange-300 bg-orange-50 text-slate-800' : 'border-slate-200 bg-white text-slate-700')}>
       <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="w-5 h-5 accent-orange-500" />
       {label}
     </label>
@@ -659,7 +660,7 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
           </div>
         </div>
         {!gesperrt && (
-          <button onClick={onRemove} className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 flex-shrink-0" title="Position entfernen">
+          <button type="button" onClick={onRemove} className="w-10 h-10 flex items-center justify-center rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 flex-shrink-0" title="Position entfernen">
             <Trash2 className="w-4 h-4" />
           </button>
         )}
@@ -728,7 +729,7 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
               type="button"
               onClick={() => onChange({ art: a })}
               className={cn(
-                'px-3 py-1.5 text-xs font-medium rounded-lg transition-colors',
+                'min-h-[40px] px-4 text-sm font-medium rounded-lg transition-colors',
                 pos.art === a ? 'bg-orange-500 text-white shadow-sm' : 'text-slate-600 hover:bg-white'
               )}
             >
@@ -806,9 +807,7 @@ function PreisFeld({ pos, onChange, gesperrt }: { pos: Pos; onChange: (teil: Par
   );
 }
 
-function ArtikelHinzufuegen({ onAdd, leer, aufbau, aufbauPreis, onAufbau }: {
-  onAdd: (p: Pos) => void; leer: boolean; aufbau: boolean; aufbauPreis?: number; onAufbau: () => void;
-}) {
+function ArtikelHinzufuegen({ onAdd, leer }: { onAdd: (p: Pos) => void; leer: boolean }) {
   const [eingabe, setEingabe] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => { const t = setTimeout(() => setQ(eingabe.trim()), 350); return () => clearTimeout(t); }, [eingabe]);
@@ -841,7 +840,7 @@ function ArtikelHinzufuegen({ onAdd, leer, aufbau, aufbauPreis, onAufbau }: {
           )}
           {data.treffer.length === 0 && <div className="px-3 py-3 text-sm text-slate-400">Kein Artikel gefunden</div>}
           {data.treffer.map(t => (
-            <button key={t.artikelnummer} type="button" onClick={() => hinzu(t)} className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-orange-50">
+            <button key={t.artikelnummer} type="button" onClick={() => hinzu(t)} className="w-full flex items-center gap-3 px-3 py-3 text-left hover:bg-orange-50 active:bg-orange-100">
               <Plus className="w-4 h-4 text-orange-500 flex-shrink-0" />
               <span className="flex-1 min-w-0">
                 <span className="block text-sm text-slate-800 truncate">
@@ -855,20 +854,13 @@ function ArtikelHinzufuegen({ onAdd, leer, aufbau, aufbauPreis, onAufbau }: {
           ))}
         </div>
       )}
-      <div className="flex flex-wrap gap-x-5 gap-y-1">
-        <button
-          type="button"
-          onClick={() => onAdd(ausArtikel({ artikelnummer: '', bezeichnung: '' }))}
-          className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-orange-600"
-        >
-          <Plus className="w-3.5 h-3.5" /> Freie Position (ohne SelectLine-Artikel)
-        </button>
-        {!aufbau && aufbauPreis !== undefined && (
-          <button type="button" onClick={onAufbau} className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-orange-600">
-            <Wrench className="w-3.5 h-3.5" /> Aufbau hinzufügen ({formatEuro(aufbauPreis)})
-          </button>
-        )}
-      </div>
+      <button
+        type="button"
+        onClick={() => onAdd(ausArtikel({ artikelnummer: '', bezeichnung: '' }))}
+        className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-600 hover:border-orange-300 hover:text-orange-600 active:scale-[0.98]"
+      >
+        <Plus className="w-4 h-4" /> Freie Position (ohne SelectLine-Artikel)
+      </button>
     </div>
   );
 }

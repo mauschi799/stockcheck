@@ -2,17 +2,31 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { cn } from '../utils';
-import { PackageSearch, Delete } from 'lucide-react';
+import { PackageSearch, Delete, X } from 'lucide-react';
 import { authApi } from '../api';
 import { useAuthStore } from '../store/authStore';
 import { useBrandStore } from '../store/brandStore';
 
 const PIN_LENGTH = 4;
 
+// Auf diesem Gerät zuletzt angemeldete Benutzer (nur Name, nie die PIN)
+type LetzterBenutzer = { username: string; name: string };
+const LETZTE_KEY = 'stockcheck_letzte_benutzer';
+const MAX_LETZTE = 6;
+const ladeLetzte = (): LetzterBenutzer[] => {
+  try {
+    const l = JSON.parse(localStorage.getItem(LETZTE_KEY) || '[]');
+    return Array.isArray(l) ? l.filter(b => b && typeof b.username === 'string').slice(0, MAX_LETZTE) : [];
+  } catch { return []; }
+};
+const speichereLetzte = (l: LetzterBenutzer[]) => localStorage.setItem(LETZTE_KEY, JSON.stringify(l.slice(0, MAX_LETZTE)));
+const initialen = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase()).join('') || '?';
+
 export default function LoginPage() {
   const [username, setUsername] = useState('');
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
+  const [letzte, setLetzte] = useState<LetzterBenutzer[]>(ladeLetzte);
   const pinInputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
   const setAuth = useAuthStore(s => s.setAuth);
@@ -22,6 +36,8 @@ export default function LoginPage() {
     mutationFn: ({ username, pin }: { username: string; pin: string }) =>
       authApi.login(username, pin),
     onSuccess: (data) => {
+      const eintrag = { username: data.user.username, name: data.user.name || data.user.username };
+      speichereLetzte([eintrag, ...ladeLetzte().filter(b => b.username !== eintrag.username)]);
       setAuth(data.user, data.token, data.permissions);
       navigate('/bestand');
     },
@@ -55,6 +71,16 @@ export default function LoginPage() {
     submitIfComplete(newPin);
   };
 
+  const waehle = (b: LetzterBenutzer) => {
+    setUsername(b.username); setPin(''); setError('');
+    pinInputRef.current?.focus();
+  };
+  const vergiss = (b: LetzterBenutzer) => {
+    const rest = letzte.filter(x => x.username !== b.username);
+    setLetzte(rest); speichereLetzte(rest);
+    if (username === b.username) setUsername('');
+  };
+
   const handleDelete = () => { setPin(p => p.slice(0, -1)); pinInputRef.current?.focus(); };
   const handleClear = () => { setPin(''); pinInputRef.current?.focus(); };
 
@@ -85,6 +111,41 @@ export default function LoginPage() {
         </div>
 
         <div className="bg-white rounded-2xl shadow-2xl p-6 animate-slide-in">
+          {/* Zuletzt angemeldet: antippen statt Benutzername tippen */}
+          {letzte.length > 0 && (
+            <div className="mb-4">
+              <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Zuletzt angemeldet</div>
+              <div className="grid grid-cols-2 gap-2">
+                {letzte.map(b => (
+                  <div key={b.username} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => waehle(b)}
+                      className={cn('w-full flex items-center gap-2.5 pl-2.5 pr-8 py-2 rounded-xl border text-left transition-all active:scale-[0.98]',
+                        username === b.username ? 'border-orange-400 bg-orange-50 ring-2 ring-orange-200' : 'border-slate-200 bg-slate-50 hover:border-orange-300')}
+                    >
+                      <span className={cn('w-8 h-8 shrink-0 rounded-full flex items-center justify-center text-xs font-bold',
+                        username === b.username ? 'bg-orange-500 text-white' : 'bg-slate-200 text-slate-600')}>{initialen(b.name)}</span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-slate-800 truncate">{b.name}</span>
+                        <span className="block text-[11px] text-slate-400 truncate">{b.username}</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => vergiss(b)}
+                      aria-label={`${b.name} von diesem Gerät entfernen`}
+                      title="Von diesem Gerät entfernen"
+                      className="absolute right-0.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-slate-300 hover:text-slate-500"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Username */}
           <div className="mb-5">
             <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
@@ -95,10 +156,12 @@ export default function LoginPage() {
               value={username}
               onChange={e => { setUsername(e.target.value.toLowerCase()); setError(''); }}
               onKeyDown={e => e.key === 'Enter' && pinInputRef.current?.focus()}
-              placeholder="Benutzername eingeben"
+              placeholder={letzte.length ? 'oder Benutzername eingeben' : 'Benutzername eingeben'}
               className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-all"
               autoComplete="username"
-              autoFocus
+              autoCapitalize="none"
+              autoCorrect="off"
+              autoFocus={letzte.length === 0}
             />
           </div>
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, RefreshCw, Star, AlertTriangle, Info, Code, Warehouse, Search, Barcode, Tag, MapPin, ClipboardList } from 'lucide-react';
@@ -7,12 +7,14 @@ import { ArtikelBestand, Favorit, BestandPosition, BelegteSerie } from '../types
 import { PageHeader, Card, Spinner, Button, AmpelBadge, EmptyState } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
 import { formatMenge, formatTime, cn } from '../utils';
+import { merkeZuletzt } from '../utils/zuletzt';
 
 export default function ArtikelBestandPage() {
   const { nr = '' } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const isAdmin = useAuthStore(s => s.hasRole('administrator'));
+  const userId = useAuthStore(s => s.user?._id);
   const [zeigeRoh, setZeigeRoh] = useState(false);
   const [snFilter, setSnFilter] = useState('');
 
@@ -21,6 +23,11 @@ export default function ArtikelBestandPage() {
     queryFn: () => stockApi.article(nr),
     retry: 0,
   });
+
+  // Für „Zuletzt angesehen“ auf der Startseite merken
+  useEffect(() => {
+    if (data?.artikel?.artikelnummer) merkeZuletzt(userId, { artikelnummer: data.artikel.artikelnummer, bezeichnung: data.artikel.bezeichnung || '' });
+  }, [data?.artikel?.artikelnummer, data?.artikel?.bezeichnung, userId]);
 
   // Seriennummern, die schon auf einem (nicht stornierten) Verkaufsschein stehen
   const alleSerien = [...new Set((data?.lager || []).flatMap(l => l.positionen.map(p => p.seriennummer)).filter((x): x is string => !!x))];
@@ -86,12 +93,12 @@ export default function ArtikelBestandPage() {
         subtitle={`Art.-Nr. ${nr}${data?.artikel.ean ? ` · EAN ${data.artikel.ean}` : ''}${data?.artikel.serienart === 'seriennummer' ? ' · mit Seriennummer' : data?.artikel.serienart === 'charge' ? ' · chargengeführt' : ''}`}
         actions={
           <>
-            <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="hidden sm:inline-flex">
+            <Button variant="ghost" size="md" onClick={() => navigate(-1)} className="hidden sm:inline-flex">
               <ArrowLeft className="w-4 h-4" /> Zurück
             </Button>
             {data && (
               <Button
-                variant="outline" size="sm"
+                variant="outline" size="md"
                 onClick={() => favMutation.mutate()}
                 loading={favMutation.isPending}
                 title={istFavorit ? 'Von der Merkliste entfernen' : 'Auf die Merkliste setzen'}
@@ -101,12 +108,12 @@ export default function ArtikelBestandPage() {
               </Button>
             )}
             {data && (
-              <Button variant="outline" size="sm" onClick={() => verkauf()} title="Verkaufsschein für diesen Artikel schreiben">
+              <Button variant="outline" size="md" onClick={() => verkauf()} title="Verkaufsschein für diesen Artikel schreiben">
                 <ClipboardList className="w-4 h-4" />
                 <span className="hidden sm:inline">Verkaufsschein</span>
               </Button>
             )}
-            <Button size="sm" onClick={aktualisieren} loading={isFetching}>
+            <Button size="md" onClick={aktualisieren} loading={isFetching}>
               {!isFetching && <RefreshCw className="w-4 h-4" />}
               <span className="hidden sm:inline">Aktualisieren</span>
             </Button>
@@ -115,7 +122,7 @@ export default function ArtikelBestandPage() {
       />
 
       <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-4">
-        <button onClick={() => navigate(-1)} className="sm:hidden flex items-center gap-1 text-sm text-slate-500">
+        <button onClick={() => navigate(-1)} className="sm:hidden flex items-center gap-1 min-h-[44px] text-sm text-slate-500">
           <ArrowLeft className="w-4 h-4" /> Zurück
         </button>
 
