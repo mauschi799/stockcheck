@@ -104,12 +104,8 @@ export default function VerkaufsscheinDruckPage() {
                 <td className="bez">
                   <div>{p.bezeichnung}</div>
                   {p.seriennummer && (
-                    <div className="sn">
-                      SN <strong className="mono">{p.seriennummer}</strong>
-                      {(p.lagerName || p.lagerNr) && <> · {p.lagerName || `Lager ${p.lagerNr}`}</>}
-                    </div>
+                    <div className="sn">SN <strong className="mono">{p.seriennummer}</strong></div>
                   )}
-                  {p.bemerkung && <div className="bem">{p.bemerkung}</div>}
                 </td>
                 <td className="menge">{p.menge.toLocaleString('de-DE')} {p.einheit}</td>
                 <td className="x">{kreuz(p.art, 'abholung')}</td>
@@ -182,7 +178,6 @@ const DRUCK_CSS = `
   .x { text-align: center !important; font-size: 15pt !important; font-weight: 700; }
   .mono { font-family: Consolas, 'Courier New', monospace; }
   .sn { font-size: 9.5pt; margin-top: .5mm; }
-  .bem { font-size: 9pt; font-style: italic; }
   .notiz { margin-top: 4mm; font-size: 10.5pt; border: 1px solid #000; padding: 2mm; }
   .fuss { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 9mm; }
   .linien { width: 55%; }

@@ -380,10 +380,13 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
                 className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-400"
               >
                 <option value="">Seriennummer wählen … ({verfuegbareSerien.length} verfügbar)</option>
-                {verfuegbareSerien.map(s => (
-                  <option key={`${s.lagerNr}-${s.seriennummer}`} value={s.seriennummer!}>
-                    {s.seriennummer} · {s.lagerName || `Lager ${s.lagerNr}`}{s.bemerkung ? ` · ${s.bemerkung}` : ''}
-                  </option>
+                {/* Nur die Seriennummer anzeigen, nach Lager gruppiert */}
+                {(data?.lager || []).filter(l => l.positionen.some(p => p.seriennummer)).map(l => (
+                  <optgroup key={l.lagerNr} label={l.lagerName || `Lager ${l.lagerNr}`}>
+                    {l.positionen.filter(p => p.seriennummer).map(p => (
+                      <option key={`${l.lagerNr}-${p.seriennummer}`} value={p.seriennummer!}>{p.seriennummer}</option>
+                    ))}
+                  </optgroup>
                 ))}
                 <option value="__manuell">Andere Seriennummer eingeben …</option>
               </select>

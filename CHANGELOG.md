@@ -5,6 +5,11 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.3.1] - 2026-12-14
+
+### Geändert
+- Verkaufsschein: Im Feld Seriennummer und auf dem Ausdruck steht nur noch die Seriennummer selbst, ohne Lager und Bemerkung. Die Auswahlliste ist nach Lagern gruppiert
+
 ## [1.3.0] - 2026-12-14
 
 ### Neu
