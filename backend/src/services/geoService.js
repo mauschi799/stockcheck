@@ -1,10 +1,14 @@
 /**
  * Entfernung Standort → Kunde für den Lieferpreis.
  *
- * Gerechnet wird die Luftlinie (Umkreis) vom Standort zum Ort des Kunden.
+ * Gerechnet werden Straßenkilometer (Auto) vom Standort zum Ort des Kunden:
+ *  - openrouteservice, wenn ORS_API_KEY gesetzt ist (kostenloses Konto, 2.000 Routen/Tag)
+ *  - oder ein eigener OSRM-Server über OSRM_URL
+ * Ohne Routenplaner oder wenn er nicht antwortet, wird die Luftlinie genommen.
+ *
  * Für die Ortsbestimmung geht nur „PLZ Ort“ an den Geocoder (OpenStreetMap Nominatim),
- * nie Name, Straße oder Telefon. Ergebnisse werden in MongoDB zwischengespeichert,
- * damit jeder Ort nur einmal abgefragt wird.
+ * an den Routenplaner nur die Koordinaten des Orts – nie Name, Straße oder Telefon.
+ * Orte und Strecken werden in MongoDB zwischengespeichert, jeder Ort wird nur einmal abgefragt.
  */
 const axios = require('axios');
 const mongoose = require('mongoose');
@@ -15,6 +19,8 @@ const geoCacheSchema = new mongoose.Schema({
   lon: Number,
   anzeige: String,       // Ortsname laut Geocoder
   gefunden: Boolean,
+  strasseKm: Number,     // Straßenkilometer ab Standort
+  strasseVon: String,    // Standort „lat,lon“, für den strasseKm gilt
 }, { timestamps: true });
 const GeoCache = mongoose.models.GeoCache || mongoose.model('GeoCache', geoCacheSchema);
 
@@ -78,6 +84,32 @@ async function nominatim(params) {
   return Array.isArray(data) && data[0] ? data[0] : null;
 }
 
+// ── Routenplaner ─────────────────────────────────────────────────────────────
+const routenAnbieter = () =>
+  process.env.ORS_API_KEY ? 'openrouteservice' : process.env.OSRM_URL ? 'osrm' : null;
+
+async function strassenKm(von, nach) {
+  const anbieter = routenAnbieter();
+  if (anbieter === 'openrouteservice') {
+    const url = process.env.ORS_URL || 'https://api.heigit.org/openrouteservice/v2/directions/driving-car';
+    const { data } = await axios.post(url, { coordinates: [[von.lon, von.lat], [nach.lon, nach.lat]] }, {
+      headers: { Authorization: process.env.ORS_API_KEY, 'Content-Type': 'application/json' },
+      timeout: 10000,
+    });
+    const m = data?.routes?.[0]?.summary?.distance;
+    return Number.isFinite(m) ? m / 1000 : null;
+  }
+  if (anbieter === 'osrm') {
+    const basis = process.env.OSRM_URL.replace(/\/+$/, '');
+    const { data } = await axios.get(`${basis}/route/v1/driving/${von.lon},${von.lat};${nach.lon},${nach.lat}`, {
+      params: { overview: 'false' }, timeout: 10000,
+    });
+    const m = data?.routes?.[0]?.distance;
+    return Number.isFinite(m) ? m / 1000 : null;
+  }
+  return null;
+}
+
 /** Ort aus „PLZ Ort“ bestimmen. Liefert { lat, lon, anzeige } oder null (nicht gefunden). */
 async function geocode(plzOrt) {
   const { plz, ort } = zerlegePlzOrt(plzOrt);
@@ -85,7 +117,7 @@ async function geocode(plzOrt) {
   const schluessel = `${plz || ''} ${ort.toLowerCase()}`.trim();
 
   const hit = await GeoCache.findById(schluessel).lean();
-  if (hit) return hit.gefunden ? { lat: hit.lat, lon: hit.lon, anzeige: hit.anzeige } : null;
+  if (hit) return hit.gefunden ? { schluessel, lat: hit.lat, lon: hit.lon, anzeige: hit.anzeige, strasseKm: hit.strasseKm, strasseVon: hit.strasseVon } : null;
 
   let r = null;
   if (plz) r = await nominatim(ort ? { postalcode: plz, city: ort } : { postalcode: plz });
@@ -96,15 +128,44 @@ async function geocode(plzOrt) {
     ? { lat: Number(r.lat), lon: Number(r.lon), anzeige: r.display_name, gefunden: true }
     : { gefunden: false };
   await GeoCache.updateOne({ _id: schluessel }, { $set: daten }, { upsert: true });
-  return r ? { lat: daten.lat, lon: daten.lon, anzeige: daten.anzeige } : null;
+  return r ? { schluessel, lat: daten.lat, lon: daten.lon, anzeige: daten.anzeige } : null;
 }
 
 /** Entfernung und Lieferzone zur Kundenadresse („PLZ Ort“). */
 async function lieferzone(plzOrt) {
   const ziel = await geocode(plzOrt);
   if (!ziel) return { gefunden: false };
-  const km = Math.round(luftlinieKm(standort(), ziel) * 10) / 10;
-  return { gefunden: true, km, ort: ziel.anzeige, zone: zoneFuer(km) };
+  const start = standort();
+  const rund = (x) => Math.round(x * 10) / 10;
+  const luftlinie = rund(luftlinieKm(start, ziel));
+
+  // Straßenkilometer: aus dem Zwischenspeicher oder vom Routenplaner
+  const von = `${start.lat},${start.lon}`;
+  let strasse = ziel.strasseVon === von && Number.isFinite(ziel.strasseKm) ? ziel.strasseKm : null;
+  let hinweis = null;
+  if (strasse === null && routenAnbieter()) {
+    try {
+      const km = await strassenKm(start, ziel);
+      if (km !== null) {
+        strasse = rund(km);
+        await GeoCache.updateOne({ _id: ziel.schluessel }, { $set: { strasseKm: strasse, strasseVon: von } });
+      }
+    } catch (err) {
+      const st = err.response?.status;
+      hinweis = st === 401 || st === 403
+        ? 'Routenplaner-Schlüssel ungültig, Luftlinie verwendet'
+        : 'Routenplaner nicht erreichbar, Luftlinie verwendet';
+      console.warn('[Lieferzone] Routenplaner:', err.response?.status || err.code || err.message);
+    }
+  } else if (strasse === null) {
+    hinweis = 'Kein Routenplaner eingerichtet, Luftlinie verwendet';
+  }
+
+  const km = strasse ?? luftlinie;
+  return {
+    gefunden: true, km, art: strasse !== null ? 'strasse' : 'luftlinie', luftlinieKm: luftlinie, hinweis,
+    ort: ziel.anzeige, zone: zoneFuer(km),
+  };
 }
 
-module.exports = { lieferzone, lieferzonen, weiterArtikel, zoneFuer, standort, luftlinieKm, zerlegePlzOrt };
+module.exports = { routenAnbieter, lieferzone, lieferzonen, weiterArtikel, zoneFuer, standort, luftlinieKm, zerlegePlzOrt };

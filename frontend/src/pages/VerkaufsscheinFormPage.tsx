@@ -777,9 +777,14 @@ function LieferHinweis({ plzOrt, laedt, ergebnis, fehler, konfig, aktiv, ohnePre
   else if (fehler) { text = 'Entfernung konnte nicht ermittelt werden. Bitte Lieferzone wählen.'; warnung = true; }
   else if (ergebnis && !ergebnis.gefunden) { text = `„${plzOrt}“ wurde nicht gefunden. PLZ prüfen oder Lieferzone wählen.`; warnung = true; }
   else if (ergebnis?.km != null) {
-    text = <>Entfernung ab {standort}: <strong>ca. {formatKm(ergebnis.km)} km</strong> (Luftlinie){ergebnis.zone
-      ? <> → {ergebnis.zone.bezeichnung}</>
-      : <> → {ergebnis.weiter?.bezeichnung || 'außerhalb der Lieferzonen'}</>}</>;
+    text = <>
+      Entfernung ab {standort}: <strong>ca. {formatKm(ergebnis.km)} km</strong>{' '}
+      {ergebnis.art === 'strasse' ? '(Straße)' : '(Luftlinie)'}
+      {ergebnis.zone
+        ? <> → {ergebnis.zone.bezeichnung}</>
+        : <> → {ergebnis.weiter?.bezeichnung || 'außerhalb der Lieferzonen'}</>}
+      {ergebnis.hinweis && <span className="block text-amber-700 mt-0.5">{ergebnis.hinweis}. Zone bitte prüfen.</span>}
+    </>;
   }
   if (weiterAktiv && ohnePreis) warnung = true;
   return (

@@ -165,6 +165,9 @@ export interface LieferungWeiter {
 export interface LieferzoneErgebnis {
   gefunden: boolean;
   km?: number;
+  art?: 'strasse' | 'luftlinie';   // Straßenkilometer oder Luftlinie (Rückfall ohne Routenplaner)
+  luftlinieKm?: number;
+  hinweis?: string | null;
   ort?: string;
   zone?: LieferzoneArtikel | null;
   weiter?: LieferungWeiter | null;

@@ -172,7 +172,7 @@ router.get('/lieferzone', async (req, res) => {
     const r = await geo.lieferzone(plzOrt);
     if (!r.gefunden) return res.json({ gefunden: false });
     res.json({
-      gefunden: true, km: r.km, ort: r.ort,
+      gefunden: true, km: r.km, art: r.art, luftlinieKm: r.luftlinieKm, hinweis: r.hinweis, ort: r.ort,
       zone: r.zone ? await zonenArtikel(r.zone) : null,
       weiter: r.zone ? null : await weiterArtikel(),
     });

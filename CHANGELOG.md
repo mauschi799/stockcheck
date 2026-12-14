@@ -5,6 +5,12 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.7.0] - 2026-12-14
+
+### Geändert
+- Die Lieferzone richtet sich jetzt nach den Straßenkilometern ab Bengel statt nach der Luftlinie (z. B. Traben-Trarbach 13 km statt 8 km, Koblenz 95 km statt 53 km)
+- Ist kein Routenplaner eingerichtet oder nicht erreichbar, wird wie bisher die Luftlinie genommen und im Formular darauf hingewiesen, die Zone zu prüfen
+
 ## [1.6.0] - 2026-12-14
 
 ### Neu
