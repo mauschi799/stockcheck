@@ -5,6 +5,19 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.5.0] - 2026-12-14
+
+### Neu
+- Stockcheck erkennt, wenn die Seriennummer eines Verkaufsscheins in SelectLine abgebucht wurde, und zeigt den Schein als „verkauft“ an – mit Rechnung bzw. Lieferschein, falls gefunden. Im Verkaufsschein lässt sich das mit „Jetzt prüfen“ sofort abfragen.
+- Neue Filter in der Liste: „Noch nicht verkauft“ und „Verkauft“.
+
+### Geändert
+- Abgleich mit SelectLine jetzt jede Stunde: neue und geänderte Artikel sowie verkaufte Seriennummern. Bestände werden wie bisher bei jedem Öffnen live abgefragt.
+- Neuer, aufgeräumter Ausdruck des Verkaufsscheins: Kunde und Angaben nebeneinander, schlichte Artikelliste mit Spalte „Übergabe“, Gesamtsumme darunter.
+- Unten auf dem Ausdruck stehen nur noch die passenden Felder zum Abhaken: bei Lieferung „Bezahlt“ und „Geliefert“, bei Abholung „Bezahlt“, „Ware im Haus“, „Kunde informiert“ und „Abgeholt“, bei Mitnahme „Bezahlt“ und „Abgeholt“.
+- Die Spalte „bezahlt“ pro Artikel entfällt – bezahlt wird immer der ganze Auftrag.
+- „mitgenommen“ heißt jetzt „Mitnahme“.
+
 ## [1.4.1] - 2026-12-14
 
 ### Geändert

@@ -12,6 +12,8 @@ const ANSICHTEN = [
   { id: 'meine', label: 'Meine' },
   { id: 'heute', label: 'Heute' },
   { id: 'lieferungen', label: 'Lieferungen' },
+  { id: 'offen', label: 'Noch nicht verkauft' },
+  { id: 'verkauft', label: 'Verkauft' },
 ] as const;
 type Ansicht = typeof ANSICHTEN[number]['id'];
 
@@ -98,6 +100,8 @@ export default function VerkaufsscheinListePage() {
               : ansicht === 'meine' ? 'Du hast noch keine Verkaufsscheine angelegt'
               : ansicht === 'heute' ? 'Heute wurde noch kein Verkaufsschein angelegt'
               : ansicht === 'lieferungen' ? 'Keine Verkaufsscheine mit Lieferung'
+              : ansicht === 'offen' ? 'Keine offenen Verkaufsscheine mit Seriennummer'
+              : ansicht === 'verkauft' ? 'Noch kein Verkaufsschein in SelectLine als verkauft erkannt'
               : 'Noch keine Verkaufsscheine angelegt'} /></Card>
         ) : (
           <Card className="divide-y divide-slate-100 overflow-hidden">
@@ -115,6 +119,13 @@ export default function VerkaufsscheinListePage() {
                     <div className="font-medium text-slate-900 truncate">
                       <span className={cn(s.storniert && 'line-through')}>{s.kunde.name}</span>
                       {s.storniert && <span className="ml-2 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-red-50 text-red-600 border border-red-200">storniert</span>}
+                      {!s.storniert && s.abgleich?.status === 'verkauft' && (
+                        <span className="ml-2 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-green-50 text-green-700 border border-green-200"
+                          title={s.abgleich.serien.filter(x => x.beleg).map(x => `${x.belegArt} ${x.beleg}`).join(', ') || 'In SelectLine abgebucht'}>verkauft</span>
+                      )}
+                      {!s.storniert && s.abgleich?.status === 'teilweise' && (
+                        <span className="ml-2 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">teilweise verkauft</span>
+                      )}
                     </div>
                     <div className="text-xs text-slate-500 truncate">
                       {s.positionen.map(p => p.bezeichnung).join(', ')}

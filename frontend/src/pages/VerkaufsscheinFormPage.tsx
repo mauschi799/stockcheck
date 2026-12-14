@@ -65,7 +65,7 @@ export default function VerkaufsscheinFormPage() {
 
   const [kunde, setKunde] = useState<Kunde>(LEERER_KUNDE);
   const [positionen, setPositionen] = useState<Pos[]>([]);
-  // Abholung/Lieferung/mitgenommen für neue Artikel: Abholung, danach die zuletzt gewählte Art
+  // Abholung/Lieferung/Mitnahme für neue Artikel: Abholung, danach die zuletzt gewählte Art
   const [standardArt, setStandardArt] = useState<PositionArt>('abholung');
   const mitArt = (p: Pos): Pos => (p.typ === 'artikel' && !p.art ? { ...p, art: standardArt } : p);
   const [aufbau, setAufbau] = useState(false);
@@ -407,6 +407,9 @@ export default function VerkaufsscheinFormPage() {
             {darfAendern && <Button size="sm" variant="outline" onClick={() => storno.mutate(true)} loading={storno.isPending}><RotateCcw className="w-4 h-4" />Wiederherstellen</Button>}
           </div>
         )}
+        {schein && !schein.storniert && schein.positionen.some(p => p.seriennummer) && (
+          <AbgleichHinweis schein={schein} onNeu={() => qc.invalidateQueries({ queryKey: ['verkaufsschein', id] })} />
+        )}
         {!darfAendern && (
           <div className="px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 text-sm">
             Nur {schein?.erstelltVonName} oder ein Administrator kann diesen Verkaufsschein ändern.
@@ -714,7 +717,7 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
         </div>
       )}
 
-      {/* Abholung / Lieferung / mitgenommen – wie "bitte ankreuzen" auf dem Formular */}
+      {/* Abholung / Lieferung / Mitnahme – wie "bitte ankreuzen" auf dem Formular */}
       <div className="ml-9 flex flex-wrap items-start justify-between gap-3">
       {!istWare ? (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-600">
@@ -748,7 +751,7 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
 
 // Einzelpreis (brutto): aus SelectLine vorbelegt, vom Verkäufer überschreibbar
 function PreisFeld({ pos, onChange, gesperrt }: { pos: Pos; onChange: (teil: Partial<Pos>) => void; gesperrt: boolean }) {
-  const formatiert = (n: number | null) => (n === null ? '' : n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const formatiert = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
   const [text, setText] = useState(formatiert(pos.einzelpreis));
   const [fokus, setFokus] = useState(false);
   // Von außen geänderten Preis übernehmen (z. B. wenn der SelectLine-Preis nachgeladen wurde)
@@ -939,6 +942,39 @@ function LieferHinweis({ plzOrt, laedt, ergebnis, fehler, konfig, aktiv, ohnePre
             ))}
           </ul>
         </div>
+      )}
+    </div>
+  );
+}
+
+// Stand des SelectLine-Abgleichs: sind die Seriennummern dort schon abgebucht?
+function AbgleichHinweis({ schein, onNeu }: { schein: Verkaufsschein; onNeu: () => void }) {
+  const [fehler, setFehler] = useState('');
+  const pruefen = useMutation({
+    mutationFn: () => verkaufsscheinApi.abgleichen(schein._id),
+    onSuccess: () => { setFehler(''); onNeu(); },
+    onError: (e: any) => setFehler(e.response?.data?.message || 'Abgleich fehlgeschlagen'),
+  });
+  const a = schein.abgleich;
+  const verkauft = a?.status === 'verkauft';
+  const belege = [...new Set((a?.serien || []).filter(x => x.verkauft && x.beleg).map(x => `${x.belegArt || 'Beleg'} ${x.beleg}`))];
+  const zeit = (t?: string | null) => (t ? new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '');
+  return (
+    <div className={cn('flex flex-wrap items-center gap-3 px-4 py-3 rounded-xl border text-sm',
+      verkauft ? 'bg-green-50 border-green-200 text-green-800'
+        : a?.status === 'teilweise' ? 'bg-amber-50 border-amber-200 text-amber-800'
+          : 'bg-slate-50 border-slate-200 text-slate-600')}>
+      {verkauft ? <CheckCircle2 className="w-5 h-5 flex-shrink-0" /> : <RotateCcw className="w-5 h-5 flex-shrink-0" />}
+      <span className="flex-1 min-w-[12rem]">
+        {verkauft ? <>In SelectLine verkauft{belege.length ? <> ({belege.join(', ')})</> : <> – Seriennummer ist aus dem Bestand abgebucht</>}.</>
+          : a?.status === 'teilweise' ? <>Teilweise verkauft: {a.serien.filter(x => x.verkauft).map(x => x.seriennummer).join(', ')} abgebucht, der Rest noch im Bestand.</>
+            : a?.status === 'offen' ? <>Noch nicht verkauft – die Seriennummer ist in SelectLine noch im Bestand.</>
+              : <>Noch nicht mit SelectLine abgeglichen.</>}
+        {a?.geprueftAm && <span className="block text-xs opacity-75">Zuletzt geprüft {zeit(a.geprueftAm)} · automatisch jede Stunde</span>}
+        {fehler && <span className="block text-xs text-red-600">{fehler}</span>}
+      </span>
+      {!verkauft && (
+        <Button size="sm" variant="outline" onClick={() => pruefen.mutate()} loading={pruefen.isPending}>Jetzt prüfen</Button>
       )}
     </div>
   );

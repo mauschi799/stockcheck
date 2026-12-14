@@ -681,7 +681,37 @@ const demo = (() => {
   };
 })();
 
+// ── Verkaufsbeleg zu einer Seriennummer finden (nur lesend) ───────────────────
+// Sucht Rechnungen, Lieferscheine und Kassenbelege ab einem Datum, deren Lagerabgang
+// die Seriennummer enthält. Liefert { art, nummer, datum } oder null.
+const BELEG_ARTEN = { K: 'Kassenbeleg', R: 'Rechnung', L: 'Lieferschein' };
+const findeVerkaufsbeleg = async (artikelnummer, seriennummer, seit) => {
+  if (isDemo() || !artikelnummer || !seriennummer) return null;
+  const ab = new Date(seit || Date.now());
+  ab.setDate(ab.getDate() - 1);
+  const filter = `ArticleNumber EQ '${q(artikelnummer)}' AND SerialOrChargeFlag EQ 'S' AND `
+    + `(${Object.keys(BELEG_ARTEN).map(k => `DocumentKind EQ '${k}'`).join(' OR ')}) AND Date GE '${ab.toISOString().slice(0, 10)}'`;
+  const pos = extractList(await slGet('/DocumentPositions', {
+    'documentPositionListFilter.items': 25,
+    'documentPositionListFilter.filter': filter,
+    'documentPositionListFilter.orderBy': 'Date',
+  }));
+  const sn = String(seriennummer).trim().toUpperCase();
+  for (const p of pos) {
+    if (!p?.DocumentKind || !p?.DocumentNumber || !p?.Identifier) continue;
+    let lager = [];
+    try {
+      lager = extractList(await slGet(`/Documents/${encodeURIComponent(p.DocumentKind + p.DocumentNumber)}/Positions/${encodeURIComponent(p.Identifier)}/StoreInformation`));
+    } catch { continue; }
+    if (lager.some(l => String(l.SerialNumber || '').trim().toUpperCase() === sn && l.StorageFlag !== 'Z')) {
+      return { art: BELEG_ARTEN[p.DocumentKind] || p.DocumentKind, nummer: `${p.DocumentKind} ${p.DocumentNumber}`, datum: p.Date || null };
+    }
+  }
+  return null;
+};
+
 module.exports = {
+  findeVerkaufsbeleg,
   ensureToken,
   invalidateToken,
   testConnection,

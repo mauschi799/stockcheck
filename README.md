@@ -72,7 +72,7 @@ deshalb eine lokale Kopie der **Artikelstammdaten** (Nummer, Bezeichnung, EAN, E
 MongoDB und sucht darin fehlertolerant. **Bestände werden nicht gespeichert**, sie kommen immer live aus
 SelectLine.
 
-- Abgleich beim Serverstart (falls älter als das Intervall), danach alle `ARTIKEL_SYNC_STUNDEN` (Standard 6)
+- Abgleich beim Serverstart (falls älter als das Intervall), danach alle `ARTIKEL_SYNC_STUNDEN` (Standard 1)
   und per Button unter **Verwaltung → SelectLine & Artikel**.
 - Beim Abgleich wird per `Number GT '<letzte Nummer>'` durch alle Artikel geblättert.
 - Solange der Index leer ist oder ein Artikel darin fehlt, wird direkt in SelectLine gesucht.

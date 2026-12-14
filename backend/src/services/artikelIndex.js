@@ -11,7 +11,7 @@ const SyncStatus = require('../models/SyncStatus');
 const sl = require('./selectlineService');
 const fuzzy = require('./fuzzySearch');
 
-const SYNC_HOURS = Math.max(1, parseFloat(process.env.ARTIKEL_SYNC_STUNDEN || '6'));
+const SYNC_HOURS = Math.max(1, parseFloat(process.env.ARTIKEL_SYNC_STUNDEN || '1'));
 
 let _index = [];        // vorbereiteter Suchindex
 let _count = 0;

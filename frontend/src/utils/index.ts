@@ -65,7 +65,7 @@ export const AKTION_LABELS: Record<string, string> = {
 export const ART_LABELS: Record<string, string> = {
   abholung: 'Abholung',
   lieferung: 'Lieferung',
-  mitgenommen: 'mitgenommen',
+  mitgenommen: 'Mitnahme',
 };
 
 // Lieferhinweis für Verkaufsscheine ohne Wunschtermin

@@ -129,6 +129,24 @@ export interface Verkaufsschein {
   createdAt: string;
   updatedAt: string;
   doppelt?: BelegteSerie[];
+  abgleich?: VerkaufsAbgleich | null;
+}
+
+export interface VerkaufsAbgleichSerie {
+  seriennummer: string;
+  artikelnummer: string;
+  verkauft: boolean;
+  gesehen?: boolean;
+  beleg?: string | null;       // z. B. „R 482013“
+  belegArt?: string | null;    // Rechnung / Lieferschein / Kassenbeleg
+  belegDatum?: string | null;
+}
+
+export interface VerkaufsAbgleich {
+  status: 'offen' | 'teilweise' | 'verkauft' | null;
+  geprueftAm?: string | null;
+  verkauftAm?: string | null;
+  serien: VerkaufsAbgleichSerie[];
 }
 
 export interface AdressPruefung {

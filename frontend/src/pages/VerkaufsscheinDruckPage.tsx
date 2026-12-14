@@ -2,17 +2,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { verkaufsscheinApi } from '../api';
-import { Verkaufsschein, PositionArt } from '../types';
+import { Verkaufsschein } from '../types';
 import { useBrandStore } from '../store/brandStore';
-import { formatDate, formatTermin, LIEFERZEIT_STANDARD } from '../utils';
+import { formatDate, formatTermin, LIEFERZEIT_STANDARD, ART_LABELS } from '../utils';
 
 /**
- * A4-Ausdruck des Verkaufsscheins, aufgebaut wie das bisherige Papierformular „Grillverkauf“.
- * Die Spalte „bezahlt“ und die Zeilen unten bleiben leer: die füllen Kasse und Lager von Hand aus.
+ * A4-Ausdruck des Verkaufsscheins: schlichtes Geschäftsformular.
+ * Unten stehen Abhak-Felder, die Kasse und Lager von Hand ausfüllen – welche, hängt von der Übergabe ab.
  */
-const MIN_ZEILEN = 8;
 const euro = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const ADRESS_ZEILEN = 5;
 // A4 hoch: 210 × 297 mm, Ränder oben/unten je 12 mm → nutzbare Höhe 273 mm
 const PX_JE_MM = 96 / 25.4;
 const BLATT_BREITE_PX = 210 * PX_JE_MM;
@@ -37,14 +35,18 @@ export default function VerkaufsscheinDruckPage() {
     if (!el || !blatt) return;
     // Im Verhältnis zum Blatt messen, so stört die Bildschirm-Verkleinerung nicht
     const nutz = () => blatt.getBoundingClientRect().height * (273 / 297);
-    let f = 1;
-    el.style.zoom = '';
-    for (let i = 0; i < 4; i++) { // Tabellen brechen beim Verkleinern neu um: mehrmals nachmessen
-      const h = el.getBoundingClientRect().height;
-      if (h <= nutz() + 0.5) break;
-      f = Math.max(0.4, Math.floor(f * (nutz() / h) * 1000) / 1000);
-      el.style.zoom = String(f);
-    }
+    const einpassen = () => {
+      let f = 1;
+      el.style.zoom = '';
+      for (let i = 0; i < 4; i++) { // Tabellen brechen beim Verkleinern neu um: mehrmals nachmessen
+        const h = el.getBoundingClientRect().height;
+        if (h <= nutz() + 0.5) break;
+        f = Math.max(0.4, Math.floor(f * (nutz() / h) * 1000) / 1000);
+        el.style.zoom = String(f);
+      }
+      return f;
+    };
+    const f = einpassen();
     // direkt am Element lassen (React setzt den Stil nicht neu, wenn sich der Wert nicht ändert)
     el.style.zoom = f < 1 ? String(f) : '';
     setFit(f);
@@ -79,16 +81,22 @@ export default function VerkaufsscheinDruckPage() {
   if (error) return <p style={{ padding: 24 }}>Verkaufsschein nicht gefunden.</p>;
   if (!s) return <p style={{ padding: 24 }}>Wird geladen …</p>;
 
-  // Adresse: Zusatz leer → alles rückt eine Zeile nach oben
-  const adresse = [s.kunde.name, s.kunde.zusatz, s.kunde.strasse, s.kunde.plzOrt].filter(z => z && z.trim());
-  while (adresse.length < ADRESS_ZEILEN) adresse.push('');
-  const leerZeilen = Math.max(0, MIN_ZEILEN - s.positionen.length);
+  // Adresse: nur ausgefüllte Zeilen
+  const adresse = [s.kunde.zusatz, s.kunde.strasse, s.kunde.plzOrt].filter(z => z && z.trim());
   // Drucklogo aus Whitelabel, sonst das Maxgas-Logo
   const logo = settings.logos?.print || '/maxgas-logo.png';
-  const hatPreise = s.positionen.some(p => p.einzelpreis !== null && p.einzelpreis !== undefined);
   const gesamt = s.positionen.reduce((n, p) => n + (p.einzelpreis ?? 0) * p.menge, 0);
-  const geliefert = s.positionen.some(p => p.art === 'lieferung' || p.typ === 'lieferung');
-  const kreuz = (art: PositionArt | null, soll: PositionArt) => (art === soll ? '✕' : '');
+  const arten = new Set(s.positionen.filter(p => p.typ !== 'lieferung' && p.typ !== 'aufbau').map(p => p.art));
+  const geliefert = arten.has('lieferung') || s.positionen.some(p => p.typ === 'lieferung');
+  // Abhak-Felder je nach Übergabe: Lieferung → Geliefert; Abholung → Ware im Haus, Kunde informiert, Abgeholt; Mitnahme → Abgeholt
+  const stationen = [
+    'Bezahlt',
+    ...(arten.has('abholung') ? ['Ware im Haus', 'Kunde informiert'] : []),
+    ...(arten.has('abholung') || arten.has('mitgenommen') ? ['Abgeholt'] : []),
+    ...(geliefert ? ['Geliefert'] : []),
+  ];
+  const erstellt = new Date(s.createdAt);
+  const ja = (b: boolean) => (b ? 'ja' : 'nein');
 
   return (
     <div className="druck">
@@ -101,128 +109,103 @@ export default function VerkaufsscheinDruckPage() {
       <div className="blatt" style={{ '--bz': bildschirm } as React.CSSProperties}>
        <div className="inhalt" ref={inhalt} data-fit={fit}>
         <header>
-          <div className="nummer">
-            Nr. <strong>{s.nummer}</strong>
-            {s.storniert && <span className="storno">STORNIERT</span>}
-          </div>
           {logo ? <img src={logo} alt="" className="logo" /> : <div className="logo-text">{settings.appName}</div>}
+          <div className="titel">
+            <h1>Verkaufsschein</h1>
+            <div className="nummer">Nr. <strong>{s.nummer}</strong> · {formatDate(s.datum)}</div>
+            {s.storniert && <div className="storno">STORNIERT</div>}
+          </div>
         </header>
-        <h1>Verkaufsschein</h1>
 
-        <table className="adresse">
-          <colgroup><col style={{ width: '24%' }} /><col /></colgroup>
-          <tbody>
-            <tr>
-              <th className="kopf">Adresse:</th>
-              <td className="ohne-rahmen datum">Datum: <strong>{formatDate(s.datum)}</strong></td>
-            </tr>
-            {adresse.map((z, i) => (
-              <tr key={i}><td colSpan={2} className={i === 0 ? 'name' : ''}>{z}</td></tr>
-            ))}
-            <tr>
-              <th className="kopf">Telefon-Nr.</th>
-              <td>{s.kunde.telefon}</td>
-            </tr>
-            <tr>
-              <th className="kopf">E-Mail</th>
-              <td>{s.kunde.email}</td>
-            </tr>
-          </tbody>
-        </table>
+        <section className="angaben">
+          <div className="kunde">
+            <h2>Kunde</h2>
+            <div className="name">{s.kunde.name}</div>
+            {adresse.map((z, i) => <div key={i}>{z}</div>)}
+          </div>
+          <div>
+            <h2>Angaben</h2>
+            <table className="infos"><tbody>
+              <tr><td>Verkäufer</td><td>{s.erstelltVonName}</td></tr>
+              <tr><td>Telefon</td><td>{s.kunde.telefon || '–'}</td></tr>
+              <tr><td>E-Mail</td><td>{s.kunde.email || '–'}</td></tr>
+              <tr><td>Aufbau</td><td>{ja(s.aufbau)}</td></tr>
+              <tr><td>Karton</td><td>{ja(s.karton)}</td></tr>
+            </tbody></table>
+          </div>
+        </section>
 
-        <table className="artikel">
-          <colgroup>
-            <col style={{ width: '15%' }} /><col style={{ width: '29%' }} /><col style={{ width: '7.4%' }} /><col style={{ width: '11.6%' }} />
-            <col style={{ width: '9.25%' }} /><col style={{ width: '9.25%' }} /><col style={{ width: '9.25%' }} /><col style={{ width: '9.25%' }} />
-          </colgroup>
+        <table className="liste">
+          <colgroup><col style={{ width: '19%' }} /><col /><col style={{ width: '9%' }} /><col style={{ width: '14%' }} /><col style={{ width: '14%' }} /></colgroup>
           <thead>
-            <tr>
-              <th colSpan={5} className="ohne-rahmen" />
-              <th colSpan={3} className="ankreuzen">bitte ankreuzen!!!!</th>
-            </tr>
-            <tr>
-              <th className="nr">Artikel-Nr.</th>
-              <th className="bez">Bezeichnung</th>
-              <th className="menge">Menge</th>
-              <th className="preis">Preis €</th>
-              <th className="klein">Abholung</th>
-              <th className="klein">Lieferung</th>
-              <th className="klein">mit&shy;genommen</th>
-              <th className="klein">bezahlt</th>
-            </tr>
+            <tr><th>Artikel-Nr.</th><th>Bezeichnung</th><th className="r">Menge</th><th>Übergabe</th><th className="r">Preis €</th></tr>
           </thead>
           <tbody>
             {s.positionen.map((p, i) => (
               <tr key={i}>
-                <td className="nr mono">{p.artikelnummer}</td>
-                <td className="bez">
+                <td className="nr">{p.artikelnummer}</td>
+                <td>
                   <div>{p.bezeichnung}</div>
-                  {p.seriennummer && (
-                    <div className="sn">SN <strong className="mono">{p.seriennummer}</strong></div>
+                  {(p.seriennummer || p.bemerkung) && (
+                    <div className="klein">
+                      {p.seriennummer && <>SN <strong>{p.seriennummer}</strong></>}
+                      {p.seriennummer && p.bemerkung && ' · '}
+                      {p.bemerkung}
+                    </div>
                   )}
                   {p.typ === 'lieferung' && s.entfernungKm != null && (
-                    <div className="sn">Entfernung ca. {s.entfernungKm.toLocaleString('de-DE', { maximumFractionDigits: 0 })} km</div>
+                    <div className="klein">Entfernung ca. {s.entfernungKm.toLocaleString('de-DE', { maximumFractionDigits: 0 })} km</div>
                   )}
                 </td>
-                <td className="menge">{p.menge.toLocaleString('de-DE')} {p.einheit}</td>
-                <td className="preis">
+                <td className="r">{p.menge.toLocaleString('de-DE')}{p.einheit && p.einheit !== 'Stk' ? ` ${p.einheit}` : ''}</td>
+                <td>{p.typ === 'artikel' && p.art ? ART_LABELS[p.art] : ''}</td>
+                <td className="r">
                   {p.einzelpreis !== null && p.einzelpreis !== undefined ? (
                     <>
                       <div>{euro(p.einzelpreis * p.menge)}</div>
-                      {p.menge !== 1 && <div className="einzel">à {euro(p.einzelpreis)}</div>}
+                      {p.menge !== 1 && <div className="klein">à {euro(p.einzelpreis)}</div>}
                     </>
                   ) : ''}
                 </td>
-                <td className="x">{kreuz(p.art, 'abholung')}</td>
-                <td className="x">{kreuz(p.art, 'lieferung')}</td>
-                <td className="x">{kreuz(p.art, 'mitgenommen')}</td>
-                <td className="x" />
               </tr>
             ))}
-            {Array.from({ length: leerZeilen }).map((_, i) => (
-              <tr key={`leer-${i}`}><td /><td /><td /><td /><td /><td /><td /><td /></tr>
-            ))}
-            {hatPreise && (
-              <tr className="summe">
-                <td colSpan={3} className="summe-text">Gesamtsumme inkl. MwSt.</td>
-                <td className="preis summe-wert">{euro(gesamt)}</td>
-                <td colSpan={4} className="ohne-rahmen" />
-              </tr>
-            )}
+            <tr className="summe">
+              <td />
+              <td colSpan={3}>Gesamtsumme inkl. MwSt.</td>
+              <td className="r">{euro(gesamt)}</td>
+            </tr>
           </tbody>
         </table>
 
         {geliefert && (
-          <div className="termin">
-            <strong>Liefertermin:</strong>{' '}
-            {s.wunschtermin ? <>Wunschtermin <strong>{formatTermin(s.wunschtermin)}</strong></> : LIEFERZEIT_STANDARD}
-            {s.terminHinweis && <> · {s.terminHinweis}</>}
-          </div>
+          <p className="hinweis">
+            <strong>Lieferung:</strong>{' '}
+            {s.wunschtermin ? <>Wunschtermin {formatTermin(s.wunschtermin)}</> : LIEFERZEIT_STANDARD}
+            {s.terminHinweis && <> – {s.terminHinweis}</>}
+          </p>
         )}
-        {s.notiz && <div className="notiz"><strong>Notiz:</strong> {s.notiz}</div>}
+        {s.notiz && <p className="hinweis"><strong>Notiz:</strong> {s.notiz}</p>}
 
-        <div className="fuss">
-          <div className="linien">
-            <div><span>im Haus:</span><i /></div>
-            <div><span>Kunde informiert:</span><i /></div>
-            <div><span>Abgeholt/Geliefert:</span><i /></div>
-          </div>
-          <table className="boxen">
-            <tbody>
-              <tr><th>Aufbau:</th><td className="x">{s.aufbau ? '✕' : ''}</td></tr>
-              <tr><th>Karton:</th><td className="x">{s.karton ? '✕' : ''}</td></tr>
-            </tbody>
-          </table>
-        </div>
+        <section className="stationen">
+          {stationen.map(t => (
+            <div key={t} className="station">
+              <div className="label"><span className="box" />{t}</div>
+              <div className="linie" />
+              <div className="unter">Datum, Kürzel</div>
+            </div>
+          ))}
+        </section>
 
-        <footer>Erstellt von {s.erstelltVonName} · {new Date(s.createdAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })} Uhr</footer>
+        <footer>
+          <span>Erstellt am {erstellt.toLocaleDateString('de-DE')} um {erstellt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr{s.erstelltVonName ? ` von ${s.erstelltVonName}` : ''}</span>
+          <span>Bitte an der Kasse vorlegen.</span>
+        </footer>
        </div>
       </div>
     </div>
   );
 }
 
-// Einheitliche Schrift auf allen Geräten: Carlito (frei, gleiche Form und Maße wie Calibri)
 const DRUCK_CSS = `
   @import url('https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,400;1,700&display=swap');
   /* Immer DIN A4 hochkant, eine Seite. Ränder stecken im Blatt selbst, damit jeder Browser gleich druckt. */
@@ -233,57 +216,49 @@ const DRUCK_CSS = `
   .aktionen { display: flex; gap: 8px; justify-content: center; padding: 12px; }
   .aktionen button { padding: 8px 18px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; font-size: 14px; cursor: pointer; }
   .aktionen button:first-child { background: #f97316; color: #fff; border-color: #f97316; }
-  .blatt { width: 210mm; height: 297mm; overflow: hidden; margin: 0 auto 24px; background: #fff; padding: 12mm 12mm 12mm 14mm; box-sizing: border-box; box-shadow: 0 4px 24px rgba(0,0,0,.12); }
+  .blatt { width: 210mm; height: 297mm; overflow: hidden; margin: 0 auto 24px; background: #fff; padding: 12mm 12mm 12mm 16mm; box-sizing: border-box; box-shadow: 0 4px 24px rgba(0,0,0,.12); font-size: 10.5pt; }
   @media screen { .blatt { zoom: var(--bz, 1); } }
-  header { display: flex; justify-content: space-between; align-items: flex-start; min-height: 16mm; }
-  .nummer { font-size: 11pt; padding-top: 2mm; }
-  .nummer strong { font-size: 14pt; letter-spacing: .5px; }
-  .storno { margin-left: 10px; color: #b91c1c; border: 2px solid #b91c1c; padding: 1px 6px; font-weight: 700; }
-  .logo { max-height: 16mm; max-width: 70mm; object-fit: contain; }
-  .logo-text { font-size: 20pt; font-weight: 800; color: #1d4ed8; }
-  h1 { text-align: center; font-size: 22pt; font-style: italic; font-weight: 700; margin: 4mm 0 7mm; }
   table { border-collapse: collapse; width: 100%; }
-  td, th { border: 1px solid #000; padding: 0 2mm; text-align: left; vertical-align: middle; }
-  .ohne-rahmen { border: none !important; background: none !important; }
-  .adresse { width: 85%; table-layout: fixed; }
-  .adresse th.kopf { font-size: 13pt; height: 9mm; }
-  .adresse td { height: 9mm; font-size: 12pt; }
-  .adresse td.name { font-weight: 700; }
-  .adresse td.datum { text-align: right; font-size: 10pt; vertical-align: bottom; padding-right: 0; }
-  .artikel { margin-top: 9mm; table-layout: fixed; }
-  .artikel th { font-size: 10pt; font-weight: 400; vertical-align: bottom; padding-bottom: 1mm; height: 15mm; }
-  .artikel th.nr, .artikel th.bez { font-size: 13pt; font-weight: 700; }
-  .artikel th.nr { text-align: center; }
-  .artikel th.ankreuzen { background: #00b050; text-align: center; font-size: 13pt; font-weight: 700; height: 8mm; vertical-align: middle; }
-  .artikel th.klein { text-align: center; hyphens: manual; font-size: 9pt; padding: 0 0.8mm 1mm; overflow-wrap: anywhere; }
-  .artikel .menge { text-align: right; font-size: 10pt; white-space: nowrap; }
-  .artikel th.menge { text-align: center; }
-  .artikel td { height: 12.5mm; font-size: 11pt; }
-  .artikel td.nr { font-size: 9pt; word-break: break-all; }
-  .artikel .preis { text-align: right; font-size: 10.5pt; white-space: nowrap; }
-  .artikel th.preis { text-align: center; }
-  .artikel .einzel { font-size: 8.5pt; color: #333; }
-  .artikel tr.summe td { height: 10mm; }
-  .artikel .summe-text { text-align: right; font-weight: 700; font-size: 11pt; border-left: none; border-bottom: none; }
-  .artikel .summe-wert { font-weight: 700; font-size: 12pt; border: 2px solid #000; }
-  .x { text-align: center !important; font-size: 15pt !important; font-weight: 700; }
-  .mono { letter-spacing: .2px; }
-  .sn { font-size: 9.5pt; margin-top: .5mm; }
-  .termin { margin-top: 4mm; font-size: 11pt; border: 1.5px solid #000; padding: 2mm 2.5mm; }
-  .notiz { margin-top: 4mm; font-size: 10.5pt; border: 1px solid #000; padding: 2mm; }
-  .fuss { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 9mm; }
-  .linien { width: 55%; }
-  .linien div { display: flex; align-items: flex-end; height: 9mm; font-size: 11pt; }
-  .linien span { width: 38%; text-align: right; padding-right: 1mm; }
-  .linien i { flex: 1; border-bottom: 1px solid #000; height: 6mm; }
-  .boxen { width: 18.4%; }
-  .boxen th { font-weight: 400; font-size: 11pt; height: 9mm; vertical-align: bottom; width: 50%; }
-  footer { margin-top: 10mm; font-size: 8.5pt; color: #555; }
+  .r { text-align: right; white-space: nowrap; }
+  .klein { font-size: 9pt; margin-top: .4mm; }
+
+  header { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 3mm; border-bottom: 1.5px solid #1d3c8f; }
+  .logo { max-height: 14mm; max-width: 75mm; object-fit: contain; }
+  .logo-text { font-size: 20pt; font-weight: 800; color: #1d3c8f; }
+  .titel { text-align: right; }
+  .titel h1 { margin: 0; font-size: 19pt; font-weight: 700; line-height: 1.1; }
+  .nummer { font-size: 11pt; margin-top: 1mm; }
+  .nummer strong { font-size: 13pt; }
+  .storno { display: inline-block; margin-top: 1.5mm; color: #b91c1c; border: 2px solid #b91c1c; padding: 0 2mm; font-weight: 700; }
+
+  .angaben { display: grid; grid-template-columns: 1.15fr 1fr; gap: 10mm; margin-top: 7mm; }
+  .angaben h2 { font-size: 10pt; font-weight: 700; margin: 0 0 1.5mm; padding-bottom: .8mm; border-bottom: .75px solid #000; }
+  .kunde { font-size: 11pt; line-height: 1.4; }
+  .kunde .name { font-weight: 700; font-size: 12pt; }
+  .infos td { padding: .5mm 0; font-size: 10.5pt; vertical-align: top; }
+  .infos td:first-child { width: 24mm; color: #333; }
+
+  .liste { margin-top: 8mm; table-layout: fixed; }
+  .liste th { text-align: left; font-size: 10pt; font-weight: 700; padding: 0 1.5mm 1mm; border-bottom: 1px solid #000; }
+  .liste th.r { text-align: right; }
+  .liste td { padding: 1.8mm 1.5mm; vertical-align: top; border-bottom: .5px solid #999; font-size: 10.5pt; }
+  .liste td.nr { word-break: break-all; font-size: 9.5pt; }
+  .liste tr.summe td { border-bottom: none; border-top: 1px solid #000; padding-top: 2mm; font-weight: 700; font-size: 11.5pt; }
+
+  .hinweis { margin: 5mm 0 0; font-size: 10.5pt; line-height: 1.4; }
+
+  .stationen { display: flex; gap: 5mm; margin-top: 10mm; }
+  .station { flex: 1; max-width: 42mm; }
+  .station .label { font-size: 10.5pt; display: flex; align-items: center; }
+  .box { display: inline-block; width: 4mm; height: 4mm; border: 1.2px solid #000; margin-right: 2mm; flex-shrink: 0; }
+  .station .linie { border-bottom: 1px solid #000; height: 8mm; }
+  .station .unter { font-size: 7.5pt; color: #444; padding-top: .6mm; }
+
+  footer { margin-top: 12mm; padding-top: 1.5mm; border-top: .5px solid #999; font-size: 8pt; color: #444; display: flex; justify-content: space-between; }
   @media print {
     body { background: #fff; }
     .aktionen { display: none; }
     html, body { margin: 0; padding: 0; }
     .blatt { width: 210mm; height: 296.5mm; margin: 0; box-shadow: none; zoom: 1; break-after: avoid; page-break-after: avoid; }
-    .artikel th.ankreuzen { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 `;

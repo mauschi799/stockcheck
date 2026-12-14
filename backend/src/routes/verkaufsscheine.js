@@ -9,6 +9,7 @@ const { createAuditLog } = require('../services/auditService');
 const selectline = require('../services/selectlineService');
 const geo = require('../services/geoService');
 const { pruefeLiefertag } = require('../utils/liefertage');
+const abgleich = require('../services/verkaufsAbgleich');
 
 const router = express.Router();
 router.use(auth);
@@ -56,7 +57,7 @@ function pruefe(body, vorherTermin = null) {
   if (positionen.length > 50) fehler.positionen = 'Höchstens 50 Positionen';
   // Wie auf dem Papierformular: je Artikel ankreuzen, wie er zum Kunden kommt
   const ohneArt = positionen.find(p => p.typ === 'artikel' && !p.art);
-  if (ohneArt) fehler.art = `Bei „${ohneArt.bezeichnung}“ Abholung, Lieferung oder mitgenommen wählen`;
+  if (ohneArt) fehler.art = `Bei „${ohneArt.bezeichnung}“ Abholung, Lieferung oder Mitnahme wählen`;
   const geliefert = positionen.some(p => p.art === 'lieferung' || p.typ === 'lieferung');
   let wunschtermin = null;
   if (geliefert && body.wunschtermin) {
@@ -125,6 +126,8 @@ router.get('/', async (req, res) => {
     const ansicht = String(req.query.ansicht || 'alle');
     if (ansicht === 'meine') filter.erstelltVon = req.user._id;
     if (ansicht === 'heute') filter.datum = { $gte: heuteBeginn() };
+    if (ansicht === 'offen') { filter.storniert = { $ne: true }; filter['abgleich.status'] = { $in: ['offen', 'teilweise'] }; }
+    if (ansicht === 'verkauft') filter['abgleich.status'] = 'verkauft';
     if (ansicht === 'lieferungen') {
       filter.storniert = { $ne: true };
       filter.$and = [{ $or: [{ 'positionen.art': 'lieferung' }, { 'positionen.typ': 'lieferung' }] }];
@@ -229,6 +232,9 @@ router.get('/seriennummern', async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 });
 
+// GET /api/verkaufsscheine/abgleich – Stand des stündlichen SelectLine-Abgleichs
+router.get('/abgleich', (req, res) => res.json(abgleich.status()));
+
 router.get('/:id', async (req, res) => {
   try {
     const s = await Verkaufsschein.findById(req.params.id).lean();
@@ -256,6 +262,20 @@ router.post('/', async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 });
 
+// POST /api/verkaufsscheine/:id/abgleich – einen Schein jetzt mit SelectLine abgleichen (nur lesend)
+router.post('/:id/abgleich', async (req, res) => {
+  try {
+    const schein = await Verkaufsschein.findById(req.params.id).lean();
+    if (!schein) return res.status(404).json({ message: 'Verkaufsschein nicht gefunden' });
+    const r = await abgleich.pruefeSchein(schein);
+    if (!r) return res.status(400).json({ message: 'Nur Verkaufsscheine mit Seriennummer lassen sich mit SelectLine abgleichen' });
+    res.json(r);
+  } catch (err) {
+    console.warn('[Abgleich]', err.message);
+    res.status(502).json({ message: 'SelectLine ist gerade nicht erreichbar' });
+  }
+});
+
 router.put('/:id', async (req, res) => {
   try {
     const schein = await Verkaufsschein.findById(req.params.id);
@@ -264,7 +284,12 @@ router.put('/:id', async (req, res) => {
     if (schein.storniert) return res.status(409).json({ message: 'Stornierte Verkaufsscheine können nicht geändert werden' });
     const { daten, fehler } = pruefe(req.body, schein.wunschtermin || null);
     if (fehler) return res.status(400).json({ message: Object.values(fehler)[0], fehler });
+    const serienVorher = schein.positionen.map(p => p.seriennummer).filter(Boolean).sort().join('|');
     Object.assign(schein, daten);
+    // Andere Seriennummern → Abgleich mit SelectLine neu starten
+    if (schein.positionen.map(p => p.seriennummer).filter(Boolean).sort().join('|') !== serienVorher) {
+      schein.set('abgleich', { status: null, geprueftAm: null, verkauftAm: null, serien: [] });
+    }
     await schein.save();
     const doppelt = await belegteSerien(daten.positionen.map(p => p.seriennummer), schein._id);
     createAuditLog({

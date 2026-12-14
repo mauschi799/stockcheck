@@ -46,10 +46,27 @@ const verkaufsscheinSchema = new mongoose.Schema({
   storniert:  { type: Boolean, default: false },
   erstelltVon: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   erstelltVonName: String,
+  // Stündlicher Abgleich mit SelectLine: sind die Seriennummern dort schon abgebucht (verkauft)?
+  abgleich: {
+    status: { type: String, enum: ['offen', 'teilweise', 'verkauft', null], default: null },
+    geprueftAm: { type: Date, default: null },
+    verkauftAm: { type: Date, default: null },
+    serien: [{
+      _id: false,
+      seriennummer: String,
+      artikelnummer: String,
+      verkauft: Boolean,
+      gesehen: Boolean,                               // war im SelectLine-Bestand
+      beleg: { type: String, default: null },        // z. B. „R 482013“
+      belegArt: { type: String, default: null },     // Rechnung / Lieferschein / Kassenbeleg
+      belegDatum: { type: Date, default: null },
+    }],
+  },
 }, { timestamps: true });
 
 verkaufsscheinSchema.index({ 'positionen.seriennummer': 1 });
 verkaufsscheinSchema.index({ createdAt: -1 });
+verkaufsscheinSchema.index({ 'abgleich.status': 1 });
 
 verkaufsscheinSchema.statics.naechsteNummer = async function (datum = new Date()) {
   const jahr = datum.getFullYear();

@@ -94,6 +94,7 @@ export const verkaufsscheinApi = {
   get: (id: string) => api.get(`/verkaufsscheine/${id}`).then(r => r.data),
   erstellen: (daten: any) => api.post('/verkaufsscheine', daten).then(r => r.data),
   aendern: (id: string, daten: any) => api.put(`/verkaufsscheine/${id}`, daten).then(r => r.data),
+  abgleichen: (id: string) => api.post(`/verkaufsscheine/${id}/abgleich`, {}, { timeout: 60000 }).then(r => r.data),
   storno: (id: string, rueckgaengig = false) => api.post(`/verkaufsscheine/${id}/storno`, { rueckgaengig }).then(r => r.data),
   belegteSerien: (sn: string[], ausser?: string) =>
     api.get('/verkaufsscheine/seriennummern', { params: { sn: sn.join(','), ausser } }).then(r => r.data),
