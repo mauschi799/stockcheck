@@ -1,10 +1,11 @@
 /**
  * Entfernung Standort → Kunde für den Lieferpreis.
  *
- * Gerechnet werden Straßenkilometer (Auto) vom Standort zum Ort des Kunden:
- *  - openrouteservice, wenn ORS_API_KEY gesetzt ist (kostenloses Konto, 2.000 Routen/Tag)
+ * Standard: Umkreis (Luftlinie) vom Standort zum Ort des Kunden.
+ * Optional Straßenkilometer, wenn ein Routenplaner eingerichtet ist:
+ *  - openrouteservice über ORS_API_KEY
  *  - oder ein eigener OSRM-Server über OSRM_URL
- * Ohne Routenplaner oder wenn er nicht antwortet, wird die Luftlinie genommen.
+ * Antwortet der Routenplaner nicht, wird die Luftlinie genommen und darauf hingewiesen.
  *
  * Für die Ortsbestimmung geht nur „PLZ Ort“ an den Geocoder (OpenStreetMap Nominatim),
  * an den Routenplaner nur die Koordinaten des Orts – nie Name, Straße oder Telefon.
@@ -33,8 +34,8 @@ const standort = () => ({
   name: process.env.STANDORT_NAME || 'Koblenzer Str. 31, 54538 Bengel',
 });
 
-// Lieferzonen „bisKm:Artikelnummer“, aufsteigend; z. B. "10:108110,30:108130,60:108160"
-const lieferzonen = () => (process.env.LIEFERZONEN || '10:108110,30:108130,60:108160')
+// Lieferzonen „bisKm:Artikelnummer“, aufsteigend; z. B. "10:108110,30:108130,50:108150"
+const lieferzonen = () => (process.env.LIEFERZONEN || '10:108110,30:108130,50:108150')
   .split(',')
   .map(t => { const [km, nr] = t.split(':').map(x => x.trim()); return { bisKm: num(km), artikelnummer: nr }; })
   .filter(z => z.bisKm > 0 && z.artikelnummer)
@@ -141,7 +142,8 @@ async function lieferzone(plzOrt) {
 
   // Straßenkilometer: aus dem Zwischenspeicher oder vom Routenplaner
   const von = `${start.lat},${start.lon}`;
-  let strasse = ziel.strasseVon === von && Number.isFinite(ziel.strasseKm) ? ziel.strasseKm : null;
+  // Gespeicherte Straßenkilometer nur nutzen, solange ein Routenplaner eingerichtet ist
+  let strasse = routenAnbieter() && ziel.strasseVon === von && Number.isFinite(ziel.strasseKm) ? ziel.strasseKm : null;
   let hinweis = null;
   if (strasse === null && routenAnbieter()) {
     try {
@@ -157,8 +159,6 @@ async function lieferzone(plzOrt) {
         : 'Routenplaner nicht erreichbar, Luftlinie verwendet';
       console.warn('[Lieferzone] Routenplaner:', err.response?.status || err.code || err.message);
     }
-  } else if (strasse === null) {
-    hinweis = 'Kein Routenplaner eingerichtet, Luftlinie verwendet';
   }
 
   const km = strasse ?? luftlinie;

@@ -156,7 +156,7 @@ router.get('/konfig', async (req, res) => {
     res.json({
       aufbauPreis: aufbauPreis(),
       aufbauBezeichnung: process.env.AUFBAU_BEZEICHNUNG || 'Aufbau',
-      aufbauArtikelnummer: process.env.AUFBAU_ARTIKELNUMMER || '',
+      aufbauArtikelnummer: process.env.AUFBAU_ARTIKELNUMMER || '109110',
       standort: geo.standort().name,
       zonen: await Promise.all(geo.lieferzonen().map(zonenArtikel)),
       weiter: await weiterArtikel(),

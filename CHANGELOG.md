@@ -5,6 +5,13 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.7.1] - 2026-12-14
+
+### Geändert
+- Die Lieferzone richtet sich nach dem Umkreis (Luftlinie) ab Bengel. Straßenkilometer gibt es nur noch, wenn ein Routenplaner eingerichtet ist
+- Lieferzonen: 108110 bis 10 km, 108130 bis 30 km, 108150 bis 50 km, darüber 108199 ohne Preis
+- Der Aufbau wird mit der Artikelnummer 109110 eingefügt
+
 ## [1.7.0] - 2026-12-14
 
 ### Geändert

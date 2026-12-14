@@ -779,7 +779,7 @@ function LieferHinweis({ plzOrt, laedt, ergebnis, fehler, konfig, aktiv, ohnePre
   else if (ergebnis?.km != null) {
     text = <>
       Entfernung ab {standort}: <strong>ca. {formatKm(ergebnis.km)} km</strong>{' '}
-      {ergebnis.art === 'strasse' ? '(Straße)' : '(Luftlinie)'}
+      {ergebnis.art === 'strasse' ? '(Straße)' : '(Umkreis)'}
       {ergebnis.zone
         ? <> → {ergebnis.zone.bezeichnung}</>
         : <> → {ergebnis.weiter?.bezeichnung || 'außerhalb der Lieferzonen'}</>}
