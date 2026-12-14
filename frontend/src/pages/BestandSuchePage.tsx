@@ -1,0 +1,136 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { Search, PackageSearch, ChevronRight, AlertTriangle, Info, X } from 'lucide-react';
+import { stockApi } from '../api';
+import { Suchtreffer } from '../types';
+import { PageHeader, Card, EmptyState, Spinner, AmpelBadge } from '../components/ui';
+import { formatMenge } from '../utils';
+
+export default function BestandSuchePage() {
+  const [params, setParams] = useSearchParams();
+  const urlQ = params.get('q') || '';
+  const [eingabe, setEingabe] = useState(urlQ);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Suchbegriff mit kurzer Verzögerung in die URL übernehmen: so bleibt die
+  // Trefferliste beim Zurück-Navigieren aus der Artikelansicht erhalten.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const v = eingabe.trim();
+      if (v !== urlQ) setParams(v ? { q: v } : {}, { replace: true });
+    }, 450);
+    return () => clearTimeout(t);
+  }, [eingabe]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const suche = urlQ.trim();
+  const { data, isFetching, error } = useQuery<{ treffer: Suchtreffer[]; hinweis: string | null; demo: boolean }>({
+    queryKey: ['stock-search', suche],
+    queryFn: () => stockApi.search(suche),
+    enabled: suche.length >= 2,
+    staleTime: 30_000,
+    retry: 0,
+  });
+
+  const fehler = (error as any)?.response?.data?.message || (error ? 'Suche fehlgeschlagen' : null);
+  const treffer = data?.treffer || [];
+
+  return (
+    <div>
+      <PageHeader title="Bestandsabfrage" subtitle="Aktuelle Warenbestände aus SelectLine" />
+
+      <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-4">
+        {/* Suchfeld */}
+        <div className="relative">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+          <input
+            ref={inputRef}
+            type="text"
+            inputMode="search"
+            value={eingabe}
+            onChange={e => setEingabe(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') setParams(eingabe.trim() ? { q: eingabe.trim() } : {}, { replace: true }); }}
+            placeholder="Artikelnummer, Bezeichnung oder EAN …"
+            className="w-full pl-12 pr-12 py-4 text-base bg-white border border-slate-200 rounded-2xl shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent"
+            autoFocus
+            autoComplete="off"
+            enterKeyHint="search"
+          />
+          {eingabe && (
+            <button
+              onClick={() => { setEingabe(''); setParams({}, { replace: true }); inputRef.current?.focus(); }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"
+              aria-label="Suche leeren"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+
+        {data?.demo && (
+          <div className="flex items-start gap-2 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-800">
+            <Info className="w-4 h-4 mt-0.5 flex-shrink-0" />
+            Demo-Modus: Es werden Beispieldaten angezeigt, nicht die echten SelectLine-Bestände.
+          </div>
+        )}
+
+        {fehler && (
+          <div className="flex items-start gap-2 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">
+            <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+            {fehler}
+          </div>
+        )}
+
+        {suche.length < 2 ? (
+          <Card>
+            <EmptyState icon={PackageSearch} message="Suchbegriff eingeben, um den Bestand eines Artikels abzufragen" />
+          </Card>
+        ) : isFetching && !data ? (
+          <Card><Spinner /><p className="text-center text-sm text-slate-400 -mt-6 pb-8">Frage SelectLine ab …</p></Card>
+        ) : !fehler && treffer.length === 0 ? (
+          <Card><EmptyState icon={Search} message={`Keine Artikel zu „${suche}“ gefunden`} /></Card>
+        ) : treffer.length > 0 && (
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 text-xs text-slate-500">
+              <span>{treffer.length} Treffer</span>
+              {isFetching && <span className="animate-pulse">aktualisiere …</span>}
+            </div>
+            <ul className="divide-y divide-slate-100">
+              {treffer.map(a => (
+                <li key={a.artikelnummer}>
+                  <Link
+                    to={`/bestand/${encodeURIComponent(a.artikelnummer)}`}
+                    className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-slate-900 truncate">{a.bezeichnung || '(ohne Bezeichnung)'}</div>
+                      <div className="text-xs text-slate-500 font-mono truncate">
+                        {a.artikelnummer}{a.zusatz ? <span className="font-sans"> · {a.zusatz}</span> : null}
+                      </div>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                      {a.fehler ? (
+                        <span className="text-xs text-slate-400">Bestand nicht abrufbar</span>
+                      ) : (
+                        <>
+                          <AmpelBadge verfuegbar={a.verfuegbar} einheit={a.einheit} />
+                          {a.bestand !== null && a.bestand !== a.verfuegbar && (
+                            <div className="text-[11px] text-slate-400 mt-0.5">Bestand {formatMenge(a.bestand)}</div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-300 flex-shrink-0" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {data?.hinweis && (
+              <div className="px-4 py-2.5 border-t border-slate-100 bg-slate-50 text-xs text-slate-500">{data.hinweis}</div>
+            )}
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,49 @@
+import { type ClassValue, clsx } from 'clsx';
+import { twMerge } from 'tailwind-merge';
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+export const ROLE_LABELS: Record<string, string> = {
+  administrator: 'Administrator',
+  mitarbeiter: 'Mitarbeiter',
+};
+
+export const formatDate = (date: string | Date) =>
+  new Date(date).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+export const formatDateTime = (date: string | Date) =>
+  new Date(date).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+export const formatTime = (date: string | Date) =>
+  new Date(date).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+// Mengen: ganze Zahlen ohne, Bruchteile mit bis zu 3 Nachkommastellen
+export const formatMenge = (n: number | null | undefined) =>
+  n === null || n === undefined ? '–' : n.toLocaleString('de-DE', { maximumFractionDigits: 3 });
+
+// Ampel für verfügbaren Bestand
+export type Ampel = 'leer' | 'knapp' | 'ok' | 'unbekannt';
+export const ampel = (verfuegbar: number | null | undefined, mindestbestand?: number | null): Ampel => {
+  if (verfuegbar === null || verfuegbar === undefined) return 'unbekannt';
+  if (verfuegbar <= 0) return 'leer';
+  if (mindestbestand ? verfuegbar < mindestbestand : verfuegbar < 5) return 'knapp';
+  return 'ok';
+};
+
+export const AMPEL_STYLES: Record<Ampel, { badge: string; dot: string; label: string }> = {
+  ok:        { badge: 'bg-green-50 text-green-700 border-green-200', dot: 'bg-green-500', label: 'Verfügbar' },
+  knapp:     { badge: 'bg-amber-50 text-amber-700 border-amber-200', dot: 'bg-amber-500', label: 'Knapp' },
+  leer:      { badge: 'bg-red-50 text-red-700 border-red-200',       dot: 'bg-red-500',   label: 'Nicht verfügbar' },
+  unbekannt: { badge: 'bg-slate-100 text-slate-500 border-slate-200', dot: 'bg-slate-400', label: 'Unbekannt' },
+};
+
+export const AKTION_LABELS: Record<string, string> = {
+  login: 'Angemeldet',
+  logout: 'Abgemeldet',
+  benutzer_erstellt: 'Benutzer erstellt',
+  benutzer_geaendert: 'Benutzer geändert',
+  benutzer_geloescht: 'Benutzer gelöscht',
+  system_update: 'System-Update gestartet',
+};
