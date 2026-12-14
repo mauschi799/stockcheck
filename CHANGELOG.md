@@ -5,6 +5,19 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.3.0] - 2026-12-14
+
+### Neu
+- Adressprüfung beim Speichern: Gibt es die Straße im angegebenen Ort nicht (oder passt die PLZ nicht), erscheint ein Hinweis, die Adresse mit dem Kunden gegenzuchecken
+  - „Ändern“ springt direkt ins Adressfeld, „Adresse korrekt“ speichert trotzdem
+  - Bei falscher PLZ wird die richtige vorgeschlagen und kann mit einem Antippen übernommen werden
+- Stockcheck lässt sich auf dem iPad über „Teilen → Zum Home-Bildschirm“ wie eine App starten
+- Der Liefertermin-Kalender nennt die Feiertage des Monats
+
+### Geändert
+- Für iPad 10 und iPad Air optimiert: größere Eingabefelder und Tippflächen, kein automatisches Hineinzoomen beim Antippen von Feldern, kein Doppeltipp-Zoom
+- Im Verkaufsschein bleibt die Leiste mit „Speichern“ und der Gesamtsumme immer unten sichtbar
+
 ## [1.2.0] - 2026-12-14
 
 ### Neu

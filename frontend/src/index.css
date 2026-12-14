@@ -114,3 +114,21 @@ body {
 .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 .safe-left { padding-left: env(safe-area-inset-left); }
 .safe-right { padding-right: env(safe-area-inset-right); }
+
+/* ── Tablet / Touch (iPad 10, iPad Air M1) ─────────────────────────────────── */
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation; /* kein Doppeltipp-Zoom, Tippen reagiert sofort */
+}
+@media (pointer: coarse) {
+  /* iOS zoomt beim Antippen in Felder unter 16 px hinein */
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; }
+  input:not([type="checkbox"]):not([type="radio"]), select { min-height: 44px; }
+  /* Tippflächen mindestens 40 px hoch (Apple empfiehlt 44 pt) */
+  button, [role="button"], a.btn { min-height: 40px; }
+  input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; }
+  /* Hover-Effekte bleiben auf Touch-Geräten sonst „hängen“ */
+  * { -webkit-touch-callout: none; }
+  input, textarea, [contenteditable] { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }
+}

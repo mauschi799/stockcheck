@@ -22,6 +22,7 @@ const geoCacheSchema = new mongoose.Schema({
   gefunden: Boolean,
   strasseKm: Number,     // Straßenkilometer ab Standort
   strasseVon: String,    // Standort „lat,lon“, für den strasseKm gilt
+  pruefung: mongoose.Schema.Types.Mixed, // Ergebnis der Adressprüfung (Schlüssel „adr|…“)
 }, { timestamps: true });
 const GeoCache = mongoose.models.GeoCache || mongoose.model('GeoCache', geoCacheSchema);
 
@@ -75,13 +76,14 @@ const gedrosselt = (fn) => {
   return lauf;
 };
 
-async function nominatim(params) {
+async function nominatim(params, alle = false) {
   const url = process.env.GEOCODER_URL || 'https://nominatim.openstreetmap.org/search';
   const { data } = await gedrosselt(() => axios.get(url, {
     params: { format: 'jsonv2', countrycodes: 'de', limit: 1, addressdetails: 0, ...params },
     headers: { 'User-Agent': process.env.GEOCODER_USER_AGENT || 'Stockcheck-Verkaufsschein/1.5', 'Accept-Language': 'de' },
     timeout: 8000,
   }));
+  if (alle) return Array.isArray(data) ? data : [];
   return Array.isArray(data) && data[0] ? data[0] : null;
 }
 
@@ -168,4 +170,86 @@ async function lieferzone(plzOrt) {
   };
 }
 
-module.exports = { routenAnbieter, lieferzone, lieferzonen, weiterArtikel, zoneFuer, standort, luftlinieKm, zerlegePlzOrt };
+// ── Adressprüfung ────────────────────────────────────────────────────────────
+// Gibt es die Adresse? Mit GOOGLE_MAPS_API_KEY über Google, sonst über OpenStreetMap (Nominatim).
+// Ergebnis: { status, hinweis, vorschlag }
+//   ok          – Straße mit Hausnummer gefunden
+//   strasse     – Straße im Ort gefunden, Hausnummer ist in den Kartendaten nicht verzeichnet (keine Warnung)
+//   plz         – Straße gibt es, aber unter einer anderen PLZ
+//   unbekannt   – Straße in diesem Ort nicht gefunden
+//   ungeprueft  – Kartendienst nicht erreichbar (keine Warnung, Speichern nicht aufhalten)
+const normal = (t) => String(t || '').toLowerCase()
+  .replace(/ß/g, 'ss').replace(/str\.?(?=\s|$)/g, 'strasse').replace(/[^a-z0-9äöü]/g, '');
+
+function zerlegeStrasse(t) {
+  const s = String(t || '').trim().replace(/\s+/g, ' ');
+  const m = s.match(/^(.*?)[\s,]+(\d+\s*[a-zA-Z]?(?:\s*[-/]\s*\d+\s*[a-zA-Z]?)?)$/);
+  return m ? { name: m[1].trim(), nr: m[2].replace(/\s+/g, '') } : { name: s, nr: null };
+}
+
+async function pruefeOsm(strasse, plz, ort) {
+  const { name, nr } = zerlegeStrasse(strasse);
+  const ortParam = ort ? { city: ort } : {};
+  const mitNr = nr
+    ? await nominatim({ street: `${nr} ${name}`, ...(plz && { postalcode: plz }), ...ortParam, addressdetails: 1 })
+    : null;
+  // Treffer mit anderer PLZ: Nominatim nimmt es mit der PLZ in der Suche nicht genau
+  const plzFalsch = (r) => plz && r?.address?.postcode && r.address.postcode !== plz
+    ? { status: 'plz', vorschlag: `${r.address.postcode} ${r.address.city || r.address.town || r.address.village || ort}` } : null;
+  if (mitNr?.address?.house_number) return plzFalsch(mitNr) || { status: 'ok' };
+  const nurStrasse = mitNr?.address?.road ? mitNr
+    : await nominatim({ street: name, ...(plz && { postalcode: plz }), ...ortParam, addressdetails: 1 });
+  if (nurStrasse) return plzFalsch(nurStrasse) || { status: nr ? 'strasse' : 'ok' };
+  // Ohne PLZ suchen: gibt es die Straße im Ort, aber mit anderer PLZ?
+  if (plz && ort) {
+    const ohnePlz = await nominatim({ street: name, city: ort, addressdetails: 1 });
+    const andere = ohnePlz?.address?.postcode;
+    if (ohnePlz && andere && andere !== plz) return { status: 'plz', vorschlag: `${andere} ${ort}` };
+    if (ohnePlz) return { status: nr ? 'strasse' : 'ok' };
+  }
+  return { status: 'unbekannt' };
+}
+
+async function pruefeGoogle(strasse, plz, ort) {
+  const { data } = await axios.get('https://maps.googleapis.com/maps/api/geocode/json', {
+    params: { address: `${strasse}, ${plz || ''} ${ort || ''}`.trim(), components: 'country:DE', language: 'de', key: process.env.GOOGLE_MAPS_API_KEY },
+    timeout: 8000,
+  });
+  if (data.status === 'ZERO_RESULTS') return { status: 'unbekannt' };
+  if (data.status !== 'OK') throw new Error(`Google: ${data.status}`);
+  const r = data.results[0];
+  const teil = (typ) => r.address_components.find(c => c.types.includes(typ))?.long_name || null;
+  const plzG = teil('postal_code');
+  const strasseG = teil('route');
+  if (!strasseG || normal(strasseG).slice(0, 6) !== normal(zerlegeStrasse(strasse).name).slice(0, 6)) return { status: 'unbekannt' };
+  if (plz && plzG && plzG !== plz) return { status: 'plz', vorschlag: `${plzG} ${teil('locality') || ort}` };
+  return { status: teil('street_number') && !r.partial_match ? 'ok' : 'strasse' };
+}
+
+const HINWEISE = {
+  unbekannt: 'Diese Straße wurde im angegebenen Ort nicht gefunden.',
+  plz: 'Die Straße gibt es im Ort, aber unter einer anderen PLZ.',
+};
+
+async function pruefeAdresse(strasse, plzOrt) {
+  const { plz, ort } = zerlegePlzOrt(plzOrt);
+  if (!String(strasse || '').trim() || (!plz && !ort)) return { status: 'ungeprueft' };
+  const anbieter = process.env.GOOGLE_MAPS_API_KEY ? 'google' : 'osm';
+  const schluessel = `adr|${anbieter}|${normal(strasse)}|${plz || ''}|${normal(ort)}`;
+  const hit = await GeoCache.findById(schluessel).lean();
+  // Gefundene Adressen 90 Tage merken, nicht gefundene nur 1 Tag (Kartendaten werden ergänzt)
+  const gueltig = hit && (Date.now() - new Date(hit.updatedAt).getTime()) < (hit.pruefung?.status === 'unbekannt' ? 1 : 90) * 864e5;
+  let erg = gueltig ? hit.pruefung : null;
+  if (!erg) {
+    try {
+      erg = anbieter === 'google' ? await pruefeGoogle(strasse, plz, ort) : await pruefeOsm(strasse, plz, ort);
+      await GeoCache.updateOne({ _id: schluessel }, { $set: { pruefung: erg } }, { upsert: true });
+    } catch (err) {
+      console.warn('[Geo] Adressprüfung nicht möglich:', err.message);
+      return { status: 'ungeprueft' };
+    }
+  }
+  return { ...erg, quelle: anbieter === 'google' ? 'Google Maps' : 'OpenStreetMap', hinweis: HINWEISE[erg.status] || null };
+}
+
+module.exports = { pruefeAdresse, routenAnbieter, lieferzone, lieferzonen, weiterArtikel, zoneFuer, standort, luftlinieKm, zerlegePlzOrt };

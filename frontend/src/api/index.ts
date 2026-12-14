@@ -97,5 +97,7 @@ export const verkaufsscheinApi = {
   belegteSerien: (sn: string[], ausser?: string) =>
     api.get('/verkaufsscheine/seriennummern', { params: { sn: sn.join(','), ausser } }).then(r => r.data),
   konfig: () => api.get('/verkaufsscheine/konfig').then(r => r.data),
+  adresse: (strasse: string, plzOrt: string) =>
+    api.get('/verkaufsscheine/adresse', { params: { strasse, plzOrt }, timeout: 15000 }).then(r => r.data),
   lieferzone: (plzOrt: string) => api.get('/verkaufsscheine/lieferzone', { params: { plzOrt } }).then(r => r.data),
 };

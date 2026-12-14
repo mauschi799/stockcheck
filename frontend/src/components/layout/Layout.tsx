@@ -74,7 +74,7 @@ export default function Layout() {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden" style={{ background: '#f8f9fb' }}>
+    <div className="flex h-screen h-[100dvh] overflow-hidden" style={{ background: '#f8f9fb' }}>
       {/* Mobile/Tablet Backdrop */}
       {mobileNavOpen && (
         <div

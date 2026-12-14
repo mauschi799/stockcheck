@@ -182,6 +182,12 @@ router.get('/konfig', async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 });
 
+// GET /api/verkaufsscheine/adresse?strasse=&plzOrt= – gibt es die Adresse? (nur Hinweis, Speichern bleibt möglich)
+router.get('/adresse', async (req, res) => {
+  try { res.json(await geo.pruefeAdresse(text(req.query.strasse, 120), text(req.query.plzOrt, 120))); }
+  catch (err) { res.status(500).json({ message: err.message }); }
+});
+
 // GET /api/verkaufsscheine/lieferzone?plzOrt=54538 Bengel – Entfernung und passende Lieferposition
 router.get('/lieferzone', async (req, res) => {
   const plzOrt = text(req.query.plzOrt, 120);

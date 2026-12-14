@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft, Plus, Trash2, Printer, Search, AlertTriangle, CheckCircle2, Barcode, Ban, RotateCcw, PenLine, Truck, Wrench, MapPin,
+  ArrowLeft, Plus, Trash2, Printer, Search, AlertTriangle, CheckCircle2, Barcode, Ban, RotateCcw, PenLine, Truck, Wrench, MapPin, MapPinOff,
 } from 'lucide-react';
 import { stockApi, verkaufsscheinApi } from '../api';
 import {
-  ArtikelBestand, BelegteSerie, Kunde, LieferungWeiter, LieferzoneArtikel, LieferzoneErgebnis, PositionArt, Suchtreffer, Verkaufsschein,
+  AdressPruefung, ArtikelBestand, BelegteSerie, Kunde, LieferungWeiter, LieferzoneArtikel, LieferzoneErgebnis, PositionArt, Suchtreffer, Verkaufsschein,
   VerkaufsKonfig, VerkaufsPosition,
 } from '../types';
-import { PageHeader, Card, Spinner, Button, Input } from '../components/ui';
+import { PageHeader, Card, Spinner, Button, Input, Modal } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
 import LieferterminWahl from '../components/LieferterminWahl';
 import { fruehesterLiefertag, istLiefertag } from '../utils/liefertage';
@@ -286,11 +286,42 @@ export default function VerkaufsscheinFormPage() {
   });
   const stornoFehler = (storno.error as any)?.response?.data?.message || (storno.error ? 'Stornieren fehlgeschlagen' : null);
 
-  const absenden = () => {
+  // Adressprüfung vor dem Speichern: gibt es die Adresse nicht, mit dem Kunden gegenchecken lassen
+  const strasseFeld = useRef<HTMLInputElement>(null);
+  const [adressFrage, setAdressFrage] = useState<AdressPruefung | null>(null);
+  const [adressePruefen, setAdressePruefen] = useState(false);
+  const bestaetigteAdresse = useRef<string | null>(null);
+  const adressSchluessel = `${kunde.strasse.trim()}|${kunde.plzOrt.trim()}`.toLowerCase();
+  const gespeicherteAdresse = schein ? `${schein.kunde.strasse.trim()}|${schein.kunde.plzOrt.trim()}`.toLowerCase() : null;
+
+  const absenden = async () => {
     setVersucht(true);
     setGespeichert(false);
     if (params.get('gespeichert')) setParams({}, { replace: true });
     if (Object.keys(pruefung).length) return;
+    const pruefen = kunde.strasse.trim() && kunde.plzOrt.trim()
+      && adressSchluessel !== bestaetigteAdresse.current && adressSchluessel !== gespeicherteAdresse;
+    if (pruefen) {
+      setAdressePruefen(true);
+      try {
+        const r: AdressPruefung = await verkaufsscheinApi.adresse(kunde.strasse.trim(), kunde.plzOrt.trim());
+        if (r.status === 'unbekannt' || r.status === 'plz') { setAdressFrage(r); return; }
+      } catch { /* Kartendienst nicht erreichbar: nicht am Speichern hindern */ }
+      finally { setAdressePruefen(false); }
+    }
+    speichern.mutate();
+  };
+  const adresseAendern = (plzOrt?: string) => {
+    setAdressFrage(null);
+    if (plzOrt) setKunde(v => ({ ...v, plzOrt }));
+    requestAnimationFrame(() => {
+      strasseFeld.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      strasseFeld.current?.focus({ preventScroll: true });
+    });
+  };
+  const adresseKorrekt = () => {
+    bestaetigteAdresse.current = adressSchluessel;
+    setAdressFrage(null);
     speichern.mutate();
   };
 
@@ -317,6 +348,37 @@ export default function VerkaufsscheinFormPage() {
 
   return (
     <div>
+      <Modal isOpen={!!adressFrage} onClose={() => adresseAendern()} title="Adresse bitte prüfen" size="md">
+        {adressFrage && (
+          <div className="p-5 space-y-4">
+            <div className="flex gap-3">
+              <MapPinOff className="w-6 h-6 text-amber-500 flex-shrink-0 mt-0.5" />
+              <div className="space-y-1 text-sm">
+                <p className="font-medium text-slate-900">{adressFrage.hinweis}</p>
+                <p className="text-slate-700">{kunde.strasse}<br />{kunde.plzOrt}</p>
+                {adressFrage.vorschlag && (
+                  <p className="text-slate-600">Laut Karte: <strong>{adressFrage.vorschlag}</strong></p>
+                )}
+                <p className="text-slate-600 pt-1">Bitte die Adresse noch einmal mit dem Kunden gegenchecken.</p>
+                {adressFrage.quelle && <p className="text-xs text-slate-400">Geprüft mit {adressFrage.quelle}</p>}
+              </div>
+            </div>
+            {adressFrage.vorschlag && (
+              <Button variant="outline" size="lg" className="w-full justify-center" onClick={() => adresseAendern(adressFrage.vorschlag)}>
+                <MapPin className="w-4 h-4" /> „{adressFrage.vorschlag}“ übernehmen
+              </Button>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <Button variant="outline" size="lg" className="justify-center" onClick={() => adresseAendern()}>
+                <PenLine className="w-4 h-4" /> Ändern
+              </Button>
+              <Button size="lg" className="justify-center" onClick={adresseKorrekt}>
+                <CheckCircle2 className="w-4 h-4" /> Adresse korrekt
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
       <PageHeader
         title={istNeu ? 'Neuer Verkaufsschein' : `Verkaufsschein ${schein?.nummer ?? ''}`}
         subtitle={istNeu ? 'Auftragszettel für die Kasse' : schein ? `${formatDate(schein.datum)} · erstellt von ${schein.erstelltVonName}` : undefined}
@@ -324,7 +386,7 @@ export default function VerkaufsscheinFormPage() {
           <Button onClick={drucken} disabled={schein.storniert}><Printer className="w-4 h-4" />Drucken</Button>
         )}
       />
-      <div className="p-4 md:p-6 space-y-4 max-w-4xl">
+      <div className="px-4 pt-4 md:px-6 md:pt-6 space-y-4 max-w-4xl">
         <button onClick={() => navigate('/verkaufsscheine')} className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800">
           <ArrowLeft className="w-4 h-4" /> Alle Verkaufsscheine
         </button>
@@ -360,7 +422,7 @@ export default function VerkaufsscheinFormPage() {
                 <Input value={kunde.zusatz} onChange={setzeKunde('zusatz')} autoComplete="off" />
               </Feld>
               <Feld label="Straße und Hausnummer" pflicht={lieferung} fehler={zeigeFehler.strasse}>
-                <Input value={kunde.strasse} onChange={setzeKunde('strasse')} autoComplete="off" />
+                <Input ref={strasseFeld} value={kunde.strasse} onChange={setzeKunde('strasse')} autoComplete="off" />
               </Feld>
               <Feld label="PLZ und Ort" pflicht={lieferung} fehler={zeigeFehler.plzOrt}>
                 <Input value={kunde.plzOrt} onChange={setzeKunde('plzOrt')} placeholder="z. B. 54538 Bengel" autoComplete="off" />
@@ -482,10 +544,16 @@ export default function VerkaufsscheinFormPage() {
         )}
 
         {!gesperrt && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="lg" onClick={absenden} loading={speichern.isPending}>
+          // Speichern-Leiste bleibt am unteren Rand sichtbar (Tablet: nicht erst ans Ende scrollen)
+          <div className="sticky bottom-0 z-20 -mx-4 md:-mx-6 px-4 md:px-6 py-3 bg-white/95 backdrop-blur border-t border-slate-200 flex flex-wrap items-center gap-2">
+            <Button size="lg" onClick={absenden} loading={speichern.isPending || adressePruefen}>
               {istNeu ? <><Printer className="w-4 h-4" />Speichern</> : <><PenLine className="w-4 h-4" />Änderungen speichern</>}
             </Button>
+            {adressePruefen && <span className="text-xs text-slate-500">Adresse wird geprüft …</span>}
+            <span className="ml-auto order-last sm:order-none text-right">
+              <span className="block text-[11px] text-slate-500 leading-tight">Gesamtsumme</span>
+              <span className="text-lg font-bold tabular-nums">{formatEuro(gesamt)}</span>
+            </span>
             {!istNeu && !stornoFrage && (
               <Button variant="outline" onClick={() => { storno.reset(); setStornoFrage(true); }}>
                 <Ban className="w-4 h-4" />Stornieren
@@ -533,7 +601,7 @@ function Feld({ label, pflicht, hinweis, fehler, className, children }: {
 function Haken({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="w-4 h-4 accent-orange-500" />
+      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="w-5 h-5 accent-orange-500" />
       {label}
     </label>
   );
@@ -583,7 +651,7 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
           <Input value={pos.bezeichnung} onChange={e => onChange({ bezeichnung: e.target.value })} placeholder="Bezeichnung" />
           <div className="flex items-center gap-1">
             <Input
-              type="number" min={1} step="any" value={pos.menge}
+              type="number" inputMode="decimal" min={1} step="any" value={pos.menge}
               onChange={e => onChange({ menge: Number(e.target.value) || 1 })}
               disabled={!!pos.seriennummer} className="text-right" aria-label="Menge"
             />

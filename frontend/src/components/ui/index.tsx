@@ -1,3 +1,4 @@
+import React from 'react';
 import { cn, ampel, AMPEL_STYLES, formatMenge } from '../../utils';
 
 // Ampel-Badge für verfügbaren Bestand
@@ -119,9 +120,10 @@ export function Select({
 }
 
 // Input
-export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
+export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
   return (
     <input
+      ref={ref}
       {...props}
       className={cn(
         'w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent transition-all',
@@ -129,7 +131,7 @@ export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInp
       )}
     />
   );
-}
+});
 
 // Modal
 export function Modal({

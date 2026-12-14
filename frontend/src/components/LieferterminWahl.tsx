@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { cn, formatTermin } from '../utils';
-import { alsIso, ausIso, fruehesterLiefertag, keinLiefertag } from '../utils/liefertage';
+import { alsIso, ausIso, feiertageRlp, fruehesterLiefertag, keinLiefertag } from '../utils/liefertage';
 
 const WOCHENTAGE = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -41,6 +41,9 @@ export default function LieferterminWahl({ value, onChange, disabled, gespeicher
   ];
   while (zellen.length % 7) zellen.push(null);
   const erstesErlaubt = ausIso(frueh);
+  // Feiertage des angezeigten Monats (auf dem iPad gibt es keinen Maus-Hinweis)
+  const praefix = `${monat.getFullYear()}-${String(monat.getMonth() + 1).padStart(2, '0')}`;
+  const feiertage = [...feiertageRlp(monat.getFullYear())].filter(([t]) => t.startsWith(praefix));
   const zurueckMoeglich = monat > new Date(erstesErlaubt.getFullYear(), erstesErlaubt.getMonth(), 1);
 
   return (
@@ -92,7 +95,7 @@ export default function LieferterminWahl({ value, onChange, disabled, gespeicher
                   title={grund || (zuFrueh ? 'Zu früh: frühestens eine Woche nach heute' : undefined)}
                   onClick={() => { onChange(t); setOffen(false); }}
                   className={cn(
-                    'h-9 rounded-lg text-sm tabular-nums',
+                    'h-10 rounded-lg text-sm tabular-nums',
                     gewaehlt ? 'bg-orange-500 text-white font-semibold'
                       : grund ? 'bg-red-50 text-red-300 cursor-not-allowed'
                       : zuFrueh ? 'text-slate-300 cursor-not-allowed'
@@ -109,6 +112,11 @@ export default function LieferterminWahl({ value, onChange, disabled, gespeicher
             <span className="flex items-center gap-1"><i className="inline-block w-3 h-3 rounded bg-red-50 border border-red-100" /> Wochenende/Feiertag</span>
             <span>Frühestens {formatTermin(frueh)}</span>
           </div>
+          {feiertage.length > 0 && (
+            <ul className="mt-1.5 text-[11px] text-red-500 space-y-0.5">
+              {feiertage.map(([t, n]) => <li key={t}>{t.slice(8, 10)}.{t.slice(5, 7)}. {n}</li>)}
+            </ul>
+          )}
           {value && (
             <button type="button" onClick={() => { onChange(''); setOffen(false); }}
               className="mt-2 flex items-center gap-1 text-xs text-slate-500 hover:text-red-600">

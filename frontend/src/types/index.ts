@@ -131,6 +131,13 @@ export interface Verkaufsschein {
   doppelt?: BelegteSerie[];
 }
 
+export interface AdressPruefung {
+  status: 'ok' | 'strasse' | 'plz' | 'unbekannt' | 'ungeprueft';
+  hinweis?: string | null;
+  vorschlag?: string;
+  quelle?: string;
+}
+
 export interface BelegteSerie {
   seriennummer: string;
   nummer: string;
