@@ -82,6 +82,10 @@ export default function VerkaufsscheinDruckPage() {
               <th className="kopf">Telefon-Nr.</th>
               <td>{s.kunde.telefon}</td>
             </tr>
+            <tr>
+              <th className="kopf">E-Mail</th>
+              <td>{s.kunde.email}</td>
+            </tr>
           </tbody>
         </table>
 

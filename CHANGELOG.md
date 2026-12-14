@@ -5,6 +5,18 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.1.0] - 2026-12-14
+
+### Neu
+- Verkaufsschein: neues Feld „E-Mail“ bei den Kundendaten, auch auf dem Ausdruck
+- Bei einer Lieferung reicht jetzt Telefon **oder** E-Mail, beides ist nicht mehr Pflicht
+- Seriennummern zeigen wieder ihre Bemerkung aus SelectLine (z. B. „BE - Ausstellung“)
+
+### Behoben
+- Lagerbestand und Seriennummern wurden bei echten SelectLine-Daten nicht angezeigt („kein Lagerbestand geführt“)
+- Verkaufspreise kommen jetzt aus SelectLine (Barverkaufs-Preis, brutto), auch für die Lieferpauschalen 108110, 108130 und 108150
+- Warengruppe und EAN werden korrekt aus SelectLine übernommen
+
 ## [1.0.1] - 2026-12-14
 
 ### Geändert

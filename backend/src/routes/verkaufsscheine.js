@@ -27,7 +27,7 @@ function pruefe(body) {
   const k = body.kunde || {};
   const kunde = {
     name: text(k.name, 120), zusatz: text(k.zusatz, 120), strasse: text(k.strasse, 120),
-    plzOrt: text(k.plzOrt, 120), telefon: text(k.telefon, 60),
+    plzOrt: text(k.plzOrt, 120), telefon: text(k.telefon, 60), email: text(k.email, 120),
   };
   const positionen = (Array.isArray(body.positionen) ? body.positionen : [])
     .map(p => ({
@@ -48,6 +48,7 @@ function pruefe(body) {
     .map(p => ({ ...p, bezeichnung: p.bezeichnung || p.artikelnummer, art: p.typ === 'artikel' ? p.art : null }));
 
   const fehler = {};
+  if (kunde.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(kunde.email)) fehler.email = 'E-Mail-Adresse prüfen';
   if (!kunde.name) fehler.name = 'Vor- und Nachname angeben';
   if (positionen.length === 0) fehler.positionen = 'Mindestens einen Artikel angeben';
   if (positionen.length > 50) fehler.positionen = 'Höchstens 50 Positionen';
@@ -67,7 +68,8 @@ function pruefe(body) {
   if (positionen.some(p => p.art === 'lieferung' || p.typ === 'lieferung')) {
     if (!kunde.strasse) fehler.strasse = 'Für die Lieferung Straße und Hausnummer angeben';
     if (!kunde.plzOrt) fehler.plzOrt = 'Für die Lieferung PLZ und Ort angeben';
-    if (!kunde.telefon) fehler.telefon = 'Für die Lieferung eine Telefonnummer angeben';
+    // Für Rückfragen zur Lieferung: Telefon oder E-Mail (eins von beiden genügt)
+    if (!kunde.telefon && !kunde.email) fehler.telefon = 'Für die Lieferung Telefon oder E-Mail angeben';
   }
   if (Object.keys(fehler).length) return { fehler };
   return {
@@ -109,7 +111,7 @@ router.get('/', async (req, res) => {
     if (q) {
       const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
       filter.$or = [
-        { nummer: rx }, { 'kunde.name': rx }, { 'kunde.telefon': rx }, { 'kunde.plzOrt': rx },
+        { nummer: rx }, { 'kunde.name': rx }, { 'kunde.telefon': rx }, { 'kunde.email': rx }, { 'kunde.plzOrt': rx },
         { 'positionen.seriennummer': rx }, { 'positionen.artikelnummer': rx }, { 'positionen.bezeichnung': rx },
       ];
     }

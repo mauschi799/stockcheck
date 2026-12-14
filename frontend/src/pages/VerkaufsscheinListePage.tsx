@@ -39,7 +39,7 @@ export default function VerkaufsscheinListePage() {
           <input
             value={eingabe}
             onChange={e => setEingabe(e.target.value)}
-            placeholder="Nummer, Kunde, Telefon, Seriennummer oder Artikel suchen …"
+            placeholder="Nummer, Kunde, Telefon, E-Mail, Seriennummer oder Artikel suchen …"
             className="w-full pl-10 pr-3 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-400"
           />
         </div>

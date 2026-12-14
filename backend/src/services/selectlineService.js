@@ -135,13 +135,13 @@ const mapArticle = (a) => ({
   bezeichnung:   pick(a, ['Name', 'Description', 'Bezeichnung', 'DisplayName']) || '',
   zusatz:        pick(a, ['AdditionalDescription', 'Name2', 'Zusatz', 'Description2']) || null,
   einheit:       pick(a, ['QuantityUnit', 'Unit', 'BaseUnit', 'Einheit']) || 'Stk',
-  ean:           pick(a, ['EAN', 'Ean', 'EanCode', 'Barcode', 'GTIN']) || null,
-  gruppe:        pick(a, ['ArticleGroupName', 'ArticleGroup', 'ArticleGroupNumber', 'Warengruppe']) ?? null,
+  ean:           pick(a, ['EuropeanArticleNumber', 'EAN', 'Ean', 'EanCode', 'Barcode', 'GTIN']) || null,
+  gruppe:        pick(a, ['ArticleGroupLabel', 'ArticleGroupName', 'ArticleGroup', 'ArticleGroupNumber', 'Warengruppe']) ?? null,
   // Manche API-Versionen liefern den Gesamtbestand direkt am Artikel mit
   bestandArtikel: num(pick(a, ['Stock', 'StockAmount', 'StockQuantity', 'Bestand', 'TotalStock'])),
   inaktiv:       a?.Inactive === true || a?.IsInactive === true || a?.Inaktiv === true,
   ...mapPreis(a),
-  serienart:     serienart(pick(a, ['SerialNumberType', 'SerialChargeType', 'SerialBatchType', 'SerialNumberHandling', 'SerialType', 'BatchType', 'SerieCharge', 'SerienChargen'])),
+  serienart:     serienart(pick(a, ['SerialOrChargeNumberFlag', 'SerialNumberType', 'SerialChargeType', 'SerialBatchType', 'SerialNumberHandling', 'SerialType', 'BatchType', 'SerieCharge', 'SerienChargen'])),
   // Kennzahlen, die SelectLine am Artikel führt (Kopf der Lagermaske)
   kennzahlen: {
     bestellt:   num(pick(a, ['OrderedQuantity', 'Ordered', 'OrderedStock', 'Bestellt'])),
@@ -192,15 +192,15 @@ const mapStock = (s) => {
   const lagerNr  = lagerRaw && typeof lagerRaw === 'object' ? (lagerRaw.Number ?? lagerRaw.Id ?? '') : lagerRaw;
   const lagerObjName = lagerRaw && typeof lagerRaw === 'object' ? (lagerRaw.Name || lagerRaw.Description) : null;
   const bestand    = num(pick(s, ['Stock', 'StockAmount', 'Quantity', 'Amount', 'ActualStock', 'Bestand', 'Menge', 'StockQuantity']));
-  const reserviert = num(pick(s, ['Reserved', 'ReservedQuantity', 'ReservedAmount', 'Reserviert']));
-  const bestellt   = num(pick(s, ['Ordered', 'OrderedQuantity', 'OrderedAmount', 'Bestellt', 'IncomingQuantity']));
+  const reserviert = num(pick(s, ['ReservedStock', 'Reserved', 'ReservedQuantity', 'ReservedAmount', 'Reserviert']));
+  const bestellt   = num(pick(s, ['OrderedStock', 'Ordered', 'OrderedQuantity', 'OrderedAmount', 'Bestellt', 'IncomingQuantity']));
   let verfuegbar   = num(pick(s, ['Available', 'AvailableQuantity', 'AvailableStock', 'AvailableAmount', 'Verfuegbar', 'Disposable']));
   if (verfuegbar === null && bestand !== null) verfuegbar = bestand - (reserviert || 0);
   return {
     seriennummer: pick(s, ['SerialNumber', 'SerialNo', 'Serial', 'Seriennummer', 'SerialNumberText']) || null,
     charge:       pick(s, ['BatchNumber', 'Batch', 'ChargeNumber', 'Charge', 'Charg', 'LotNumber']) || null,
     bemerkung:    pick(s, ['Remark', 'Note', 'Notes', 'Comment', 'Bemerkung', 'Memo', 'Text']) || null,
-    gepackt:      num(pick(s, ['Packed', 'PackedQuantity', 'PackedAmount', 'Gepackt'])),
+    gepackt:      num(pick(s, ['PackedStock', 'Packed', 'PackedQuantity', 'PackedAmount', 'Gepackt'])),
     lagerNr:    lagerNr !== null && lagerNr !== undefined ? String(lagerNr) : '',
     lagerName:  pick(s, ['StorageName', 'WarehouseName', 'StockName', 'StorageDescription', 'LagerName', 'Description']) || lagerObjName || null,
     lagerplatz: pick(s, ['StorageLocation', 'StorageBin', 'BinLocation', 'Lagerplatz', 'Location']) || null,
@@ -332,6 +332,33 @@ const searchArticles = async (term) => {
 const _articleCache = new Map(); // Stammdaten ändern sich selten: 10 Min.
 const ARTICLE_TTL = 10 * 60 * 1000;
 
+// Verkaufspreis: GET /Articles/{nr}/Sales/Prices/{Kundennummer}. SelectLine ermittelt den Preis immer
+// für einen Kunden; genommen wird der Barverkaufs-Kunde (SELECTLINE_PREISKUNDE, Standard 10000).
+// Netto abfragen und mit dem Steuersatz hochrechnen – so ist das Ergebnis immer brutto.
+const preisKunde = () => (process.env.SELECTLINE_PREISKUNDE || '10000').trim();
+const fuerMenge1 = (liste) => {
+  const passend = (Array.isArray(liste) ? liste : []).filter(p => (num(p.Quantity) ?? 0) <= 1 && num(p.FinalPrice ?? p.UnitPrice) !== null);
+  if (!passend.length) return null;
+  // mehrere gültige Preise (z. B. Aktionspreis): der günstigste gilt
+  return passend.reduce((a, b) => (num(b.FinalPrice ?? b.UnitPrice) < num(a.FinalPrice ?? a.UnitPrice) ? b : a));
+};
+const getVerkaufspreis = async (artikelnummer) => {
+  const kunde = preisKunde();
+  if (!kunde) return null;
+  const pfad = `/Articles/${encodeURIComponent(artikelnummer)}/Sales/Prices/${encodeURIComponent(kunde)}`;
+  try {
+    const [netto, standard] = await Promise.all([slGet(pfad, { 'pricesFilter.netPrice': true }), slGet(pfad)]);
+    const n = fuerMenge1(netto);
+    if (!n) return null;
+    const satz = num(fuerMenge1(standard)?.TaxRate) ?? STANDARD_MWST();
+    const preisNetto = num(n.FinalPrice ?? n.UnitPrice);
+    return { preis: rund(preisNetto * (1 + satz / 100)), preisNetto: Math.round(preisNetto * 10000) / 10000, mwst: satz };
+  } catch (err) {
+    if (!isProbeMiss(err)) console.warn(`[SL] Preis ${artikelnummer}:`, err.message);
+    return null;
+  }
+};
+
 const getArticle = async (artikelnummer) => {
   if (isDemo()) return demo.article(artikelnummer);
   const hit = _articleCache.get(artikelnummer);
@@ -342,7 +369,11 @@ const getArticle = async (artikelnummer) => {
     const r = await tryArticleFilter(f);
     if (r?.length) { raw = r[0]; break; }
   }
-  const data = raw ? { ...mapArticle(raw), _raw: raw } : null;
+  let data = raw ? { ...mapArticle(raw), _raw: raw } : null;
+  if (data && data.preis === null) {
+    const p = await getVerkaufspreis(data.artikelnummer || artikelnummer);
+    if (p) data = { ...data, ...p };
+  }
   _articleCache.set(artikelnummer, { at: Date.now(), data });
   return data;
 };
@@ -350,7 +381,70 @@ const getArticle = async (artikelnummer) => {
 let _stockFilterField = null; // 'Number' | 'ArticleNumber'
 let _stockFieldsLogged = false;
 
+// SelectLine Mobile API (aktuelle Versionen): GET /Articles/{nr}/Stocks
+//  → je Lager bzw. je Seriennummer/Charge eine Zeile: Number = Lagernummer, WarehouseName, Quantity,
+//    AvailableStock, ReservedStock, OrderedStock, PackedStock, SerialKind (S/C), SerialNumber, SerialId.
+// Die Bemerkung der Seriennummer steht nicht darin, sondern unter GET /SerialNumbers/{SerialId} → Description.
+const SEITE = 100;
+let _articleStocksPath = null; // true = /Articles/{nr}/Stocks verfügbar, false = alte /ArticleStocks
+const getStocksNeu = async (artikelnummer) => {
+  const alle = [];
+  for (let seite = 0; seite < 50; seite++) {
+    const list = extractList(await slGet(`/Articles/${encodeURIComponent(artikelnummer)}/Stocks`,
+      { 'listFilter.items': SEITE, 'listFilter.page': seite }));
+    alle.push(...list);
+    if (list.length < SEITE) break;
+  }
+  // Auf das Format der Zuordnung bringen: Number ist hier die Lagernummer, SerialKind trennt Seriennummer/Charge
+  return alle.map(z => {
+    const charge = String(z.SerialKind || '').toUpperCase() === 'C';
+    return {
+      ...z,
+      WarehouseNumber: z.Number,
+      SerialNumber: charge ? null : z.SerialNumber,
+      BatchNumber: charge ? z.SerialNumber : null,
+      _serialId: z.SerialId ?? null,
+    };
+  });
+};
+
+// Bemerkung (Description) je Seriennummer/Charge, 10 Min. zwischengespeichert
+const _serienBemerkung = new Map();
+const bemerkungFuer = async (serialId) => {
+  const hit = _serienBemerkung.get(serialId);
+  if (hit && Date.now() - hit.at < ARTICLE_TTL) return hit.text;
+  let text = null;
+  try { text = (await slGet(`/SerialNumbers/${serialId}`))?.Description || null; } catch { /* ohne Bemerkung weiter */ }
+  _serienBemerkung.set(serialId, { at: Date.now(), text });
+  return text;
+};
+const mitBemerkungen = async (zeilen) => {
+  const offen = zeilen.filter(z => z._serialId);
+  for (let i = 0; i < offen.length; i += 8) { // höchstens 8 Abfragen gleichzeitig
+    await Promise.all(offen.slice(i, i + 8).map(async z => { z.Remark = await bemerkungFuer(z._serialId); }));
+  }
+  return zeilen;
+};
+
 const getArticleStocksRaw = async (artikelnummer) => {
+  if (_articleStocksPath !== false) {
+    try {
+      const zeilen = await mitBemerkungen(await getStocksNeu(artikelnummer));
+      if (_articleStocksPath === null) { _articleStocksPath = true; console.log('[SL] ✓ Bestände über /Articles/{nr}/Stocks'); }
+      return zeilen;
+    } catch (err) {
+      // Nur wenn es den Endpunkt nicht gibt (nicht z. B. bei unbekannter Artikelnummer) auf den alten wechseln
+      const endpunktFehlt = isProbeMiss(err) && /No HTTP resource|DOCTYPE/i.test(err.message);
+      if (isProbeMiss(err) && !endpunktFehlt) return []; // Artikel ohne Bestand / unbekannt
+      if (!(endpunktFehlt && _articleStocksPath === null)) throw err;
+      _articleStocksPath = false;
+      console.log('[SL] /Articles/{nr}/Stocks nicht verfügbar, nutze /ArticleStocks');
+    }
+  }
+  return getArticleStocksAlt(artikelnummer);
+};
+
+const getArticleStocksAlt = async (artikelnummer) => {
   const fields = _stockFilterField ? [_stockFilterField] : ['Number', 'ArticleNumber'];
   for (const field of fields) {
     try {

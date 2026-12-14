@@ -108,6 +108,7 @@ export interface Kunde {
   strasse: string;
   plzOrt: string;
   telefon: string;
+  email: string;
 }
 
 export interface Verkaufsschein {

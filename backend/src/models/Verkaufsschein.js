@@ -32,6 +32,7 @@ const verkaufsscheinSchema = new mongoose.Schema({
     strasse: { type: String, trim: true, default: '' },
     plzOrt:  { type: String, trim: true, default: '' },
     telefon: { type: String, trim: true, default: '' },
+    email:   { type: String, trim: true, default: '' },
   },
   positionen: { type: [positionSchema], validate: [v => v.length > 0, 'Mindestens eine Position angeben'] },
   aufbau:     { type: Boolean, default: false },

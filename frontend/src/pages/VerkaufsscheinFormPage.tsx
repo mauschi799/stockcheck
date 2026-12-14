@@ -13,7 +13,8 @@ import { PageHeader, Card, Spinner, Button, Input } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
 import { cn, formatDate, formatEuro, formatTermin, parseEuro, ART_LABELS, LIEFERZEIT_STANDARD } from '../utils';
 
-const LEERER_KUNDE: Kunde = { name: '', zusatz: '', strasse: '', plzOrt: '', telefon: '' };
+const LEERER_KUNDE: Kunde = { name: '', zusatz: '', strasse: '', plzOrt: '', telefon: '', email: '' };
+const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const ARTEN: PositionArt[] = ['abholung', 'lieferung', 'mitgenommen'];
 
 // sl: Position stammt aus SelectLine (dann Bestand/Seriennummern laden)
@@ -205,8 +206,12 @@ export default function VerkaufsscheinFormPage() {
     if (lieferung) {
       if (!kunde.strasse.trim()) f.strasse = 'Für die Lieferung Pflicht';
       if (!kunde.plzOrt.trim()) f.plzOrt = 'Für die Lieferung Pflicht';
-      if (!kunde.telefon.trim()) f.telefon = 'Für die Lieferung Pflicht';
+      if (!kunde.telefon.trim() && !kunde.email.trim()) {
+        f.telefon = 'Telefon oder E-Mail angeben';
+        f.email = 'Telefon oder E-Mail angeben';
+      }
     }
+    if (kunde.email.trim() && !EMAIL_RX.test(kunde.email.trim())) f.email = 'E-Mail-Adresse prüfen';
     if (!positionen.some(p => p.bezeichnung.trim() || p.artikelnummer.trim())) f.positionen = 'Mindestens einen Artikel hinzufügen';
     positionen.forEach(p => {
       if (p.typ === 'artikel' && !p.art) f[`art-${p.key}`] = 'Bitte ankreuzen';
@@ -279,7 +284,11 @@ export default function VerkaufsscheinFormPage() {
 
   const setzeKunde = (k: keyof Kunde) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setKunde(v => ({ ...v, [k]: e.target.value }));
-    setFehler(f => { const { [k]: _, ...rest } = f; return rest; });
+    setFehler(f => {
+      const { [k]: _, ...rest } = f;
+      if (k === 'telefon' || k === 'email') { delete rest.telefon; delete rest.email; }
+      return rest;
+    });
   };
   const aendere = (key: string, teil: Partial<Pos>) => setPositionen(ps => ps.map(p => p.key === key ? { ...p, ...teil } : p));
   const entferne = (key: string) => {
@@ -342,13 +351,16 @@ export default function VerkaufsscheinFormPage() {
               <Feld label="PLZ und Ort" pflicht={lieferung} fehler={zeigeFehler.plzOrt}>
                 <Input value={kunde.plzOrt} onChange={setzeKunde('plzOrt')} placeholder="z. B. 54538 Bengel" autoComplete="off" />
               </Feld>
-              <Feld label="Telefon" pflicht={lieferung} fehler={zeigeFehler.telefon}>
+              <Feld label="Telefon" hinweis={lieferung ? 'oder E-Mail' : undefined} pflicht={lieferung && !kunde.email.trim()} fehler={zeigeFehler.telefon}>
                 <Input value={kunde.telefon} onChange={setzeKunde('telefon')} type="tel" autoComplete="off" />
+              </Feld>
+              <Feld label="E-Mail" hinweis={lieferung ? 'oder Telefon' : 'optional'} pflicht={lieferung && !kunde.telefon.trim()} fehler={zeigeFehler.email}>
+                <Input value={kunde.email} onChange={setzeKunde('email')} type="email" inputMode="email" autoComplete="off" placeholder="name@beispiel.de" />
               </Feld>
             </div>
             {lieferung && (
               <p className="flex items-center gap-1.5 text-xs text-slate-500">
-                <Truck className="w-3.5 h-3.5" /> Mindestens ein Artikel wird geliefert: Adresse und Telefon sind Pflicht.
+                <Truck className="w-3.5 h-3.5" /> Mindestens ein Artikel wird geliefert: Adresse und Telefon oder E-Mail sind Pflicht.
               </p>
             )}
             {lieferung && (
