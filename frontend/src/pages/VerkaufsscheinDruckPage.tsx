@@ -28,9 +28,12 @@ export default function VerkaufsscheinDruckPage() {
     if (!s) return;
     document.title = `Verkaufsschein ${s.nummer}`;
     if (vorschau) return;
-    // Logo erst laden lassen, dann Druckdialog öffnen
-    const t = setTimeout(() => window.print(), 400);
-    return () => clearTimeout(t);
+    // Logo und Schrift erst laden lassen, dann Druckdialog öffnen
+    let aktiv = true;
+    const t = setTimeout(() => {
+      Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 2500))]).then(() => { if (aktiv) window.print(); });
+    }, 400);
+    return () => { aktiv = false; clearTimeout(t); };
   }, [s, vorschau]);
 
   if (error) return <p style={{ padding: 24 }}>Verkaufsschein nicht gefunden.</p>;
@@ -165,10 +168,13 @@ export default function VerkaufsscheinDruckPage() {
   );
 }
 
+// Einheitliche Schrift auf allen Geräten: Carlito (frei, gleiche Form und Maße wie Calibri)
 const DRUCK_CSS = `
+  @import url('https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,400;1,700&display=swap');
   @page { size: A4; margin: 12mm 12mm 12mm 14mm; }
   body { background: #e2e8f0; }
-  .druck { font-family: Calibri, Carlito, 'Segoe UI', Arial, sans-serif; color: #000; }
+  .druck { font-family: Carlito, Calibri, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #000; font-variant-numeric: tabular-nums; -webkit-text-size-adjust: 100%; }
+  .druck button { font-family: inherit; }
   .aktionen { display: flex; gap: 8px; justify-content: center; padding: 12px; }
   .aktionen button { padding: 8px 18px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; font-size: 14px; cursor: pointer; }
   .aktionen button:first-child { background: #f97316; color: #fff; border-color: #f97316; }
@@ -205,7 +211,7 @@ const DRUCK_CSS = `
   .artikel .summe-text { text-align: right; font-weight: 700; font-size: 11pt; border-left: none; border-bottom: none; }
   .artikel .summe-wert { font-weight: 700; font-size: 12pt; border: 2px solid #000; }
   .x { text-align: center !important; font-size: 15pt !important; font-weight: 700; }
-  .mono { font-family: Consolas, 'Courier New', monospace; }
+  .mono { letter-spacing: .2px; }
   .sn { font-size: 9.5pt; margin-top: .5mm; }
   .notiz { margin-top: 4mm; font-size: 10.5pt; border: 1px solid #000; padding: 2mm; }
   .fuss { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 9mm; }

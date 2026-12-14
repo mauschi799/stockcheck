@@ -5,6 +5,12 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.5.1] - 2026-12-14
+
+### Geändert
+- Verkaufsschein in einer einheitlichen, gut lesbaren Schrift (Carlito, sieht aus wie Calibri), auf Tablet, Smartphone, PC und im Ausdruck gleich. Artikel- und Seriennummern stehen nicht mehr in Schreibmaschinenschrift
+- Der Druckdialog öffnet sich erst, wenn die Schrift geladen ist
+
 ## [1.5.0] - 2026-12-14
 
 ### Neu
