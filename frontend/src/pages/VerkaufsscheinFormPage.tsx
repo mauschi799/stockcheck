@@ -286,7 +286,7 @@ export default function VerkaufsscheinFormPage() {
   });
   const stornoFehler = (storno.error as any)?.response?.data?.message || (storno.error ? 'Stornieren fehlgeschlagen' : null);
 
-  // Adressprüfung vor dem Speichern: gibt es die Adresse nicht, mit dem Kunden gegenchecken lassen
+  // Adressprüfung vor dem Speichern: gibt es die Adresse nicht, mit dem Kunden prüfen lassen
   const strasseFeld = useRef<HTMLInputElement>(null);
   const [adressFrage, setAdressFrage] = useState<AdressPruefung | null>(null);
   const [adressePruefen, setAdressePruefen] = useState(false);
@@ -359,7 +359,7 @@ export default function VerkaufsscheinFormPage() {
                 {adressFrage.vorschlag && (
                   <p className="text-slate-600">Laut Karte: <strong>{adressFrage.vorschlag}</strong></p>
                 )}
-                <p className="text-slate-600 pt-1">Bitte die Adresse noch einmal mit dem Kunden gegenchecken.</p>
+                <p className="text-slate-600 pt-1">Bitte die Adresse noch einmal mit dem Kunden prüfen.</p>
                 {adressFrage.quelle && <p className="text-xs text-slate-400">Geprüft mit {adressFrage.quelle}</p>}
               </div>
             </div>

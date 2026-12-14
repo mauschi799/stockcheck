@@ -8,7 +8,7 @@ Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkt
 ## [1.3.0] - 2026-12-14
 
 ### Neu
-- Adressprüfung beim Speichern: Gibt es die Straße im angegebenen Ort nicht (oder passt die PLZ nicht), erscheint ein Hinweis, die Adresse mit dem Kunden gegenzuchecken
+- Adressprüfung beim Speichern: Gibt es die Straße im angegebenen Ort nicht (oder passt die PLZ nicht), erscheint ein Hinweis, die Adresse mit dem Kunden zu prüfen
   - „Ändern“ springt direkt ins Adressfeld, „Adresse korrekt“ speichert trotzdem
   - Bei falscher PLZ wird die richtige vorgeschlagen und kann mit einem Antippen übernommen werden
 - Stockcheck lässt sich auf dem iPad über „Teilen → Zum Home-Bildschirm“ wie eine App starten
