@@ -12,6 +12,8 @@ Stockcheck **liest nur** aus SelectLine und schreibt nie zurück.
 
 - **Bestandsabfrage**: Suche nach Artikelnummer, Bezeichnung oder EAN. Jeder Treffer zeigt gleich
   den verfügbaren Bestand mit Ampel.
+- **Seriennummern & Chargen**: je Lager die einzelnen Seriennummern/Chargen mit Bemerkung aus SelectLine,
+  B-Ware/Beschädigungen hervorgehoben, filterbar.
 - **Intelligente Suche**: verzeiht Tippfehler, vertauschte Buchstaben und ähnlich klingende Schreibweisen
   (Damerau-Levenshtein + Kölner Phonetik), versteht Umlaute und „11kg“ = „11 kg“. Zahlen werden nie
   unscharf verglichen.

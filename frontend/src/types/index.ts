@@ -24,16 +24,27 @@ export interface Artikel {
   einheit: string;
   ean: string | null;
   gruppe: string | number | null;
+  serienart?: 'seriennummer' | 'charge' | null;
 }
 
 export interface Kurzbestand {
   bestand: number | null;
   verfuegbar: number | null;
   lagerAnzahl: number | null;
+  serien?: boolean;
   fehler?: boolean;
 }
 
 export type Suchtreffer = Artikel & Kurzbestand;
+
+export interface BestandPosition {
+  seriennummer: string | null;
+  charge: string | null;
+  bemerkung: string | null;
+  lagerplatz: string | null;
+  bestand: number | null;
+  gepackt: number | null;
+}
 
 export interface LagerBestand {
   lagerNr: string;
@@ -42,14 +53,17 @@ export interface LagerBestand {
   bestand: number | null;
   reserviert: number | null;
   bestellt: number | null;
+  gepackt: number | null;
   verfuegbar: number | null;
   mindestbestand: number | null;
+  positionen: BestandPosition[];   // je Seriennummer/Charge bzw. Lagerplatz
 }
 
 export interface ArtikelBestand {
   artikel: Artikel;
   lager: LagerBestand[];
-  summe: { bestand: number | null; reserviert: number | null; bestellt: number | null; verfuegbar: number | null };
+  summe: { bestand: number | null; reserviert: number | null; bestellt: number | null; gepackt: number | null; verfuegbar: number | null };
+  kennzahlen: { produktion?: number | null; gesperrt?: number | null };
   eingeschraenkt: boolean;
   abgerufenAm: string;
   demo: boolean;

@@ -13,14 +13,14 @@ const seed = async () => {
 
   const admin = await User.create({ name: 'Administrator', username: 'admin', pin: '1234', role: 'administrator' });
   await User.create({ name: 'Max Mustermann', username: 'mitarbeiter', pin: '2345', role: 'mitarbeiter', createdBy: admin._id });
-  await User.create({ name: 'Klaus Weber', username: 'filiale', pin: '3456', role: 'mitarbeiter', lager: ['2'], createdBy: admin._id });
+  await User.create({ name: 'Klaus Weber', username: 'filiale', pin: '3456', role: 'mitarbeiter', lager: ['20'], createdBy: admin._id });
 
   console.log('✅ Seed erfolgreich!');
   console.log('');
   console.log('Zugangsdaten:');
   console.log('  admin       / PIN: 1234  (Administrator)');
   console.log('  mitarbeiter / PIN: 2345  (Mitarbeiter, alle Lager)');
-  console.log('  filiale     / PIN: 3456  (Mitarbeiter, nur Lager 2)');
+  console.log('  filiale     / PIN: 3456  (Mitarbeiter, nur Lager 20 Trier)');
 
   await mongoose.disconnect();
 };

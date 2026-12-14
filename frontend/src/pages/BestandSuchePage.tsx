@@ -109,7 +109,12 @@ export default function BestandSuchePage() {
                     className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors"
                   >
                     <div className="flex-1 min-w-0">
-                      <div className="font-medium text-slate-900 truncate">{a.bezeichnung || '(ohne Bezeichnung)'}</div>
+                      <div className="font-medium text-slate-900 truncate">
+                        {a.bezeichnung || '(ohne Bezeichnung)'}
+                        {a.serien && (
+                          <span className="ml-2 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500" title="Artikel mit Seriennummern">SN</span>
+                        )}
+                      </div>
                       <div className="text-xs text-slate-500 font-mono truncate">
                         {a.artikelnummer}{a.zusatz ? <span className="font-sans"> · {a.zusatz}</span> : null}
                       </div>
@@ -119,7 +124,7 @@ export default function BestandSuchePage() {
                         <span className="text-xs text-slate-400">Bestand nicht abrufbar</span>
                       ) : (
                         <>
-                          <AmpelBadge verfuegbar={a.verfuegbar} einheit={a.einheit} />
+                          <AmpelBadge verfuegbar={a.verfuegbar} einheit={a.einheit} mindestbestand={a.serien ? 1 : undefined} />
                           {a.bestand !== null && a.bestand !== a.verfuegbar && (
                             <div className="text-[11px] text-slate-400 mt-0.5">Bestand {formatMenge(a.bestand)}</div>
                           )}

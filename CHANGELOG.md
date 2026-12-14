@@ -5,6 +5,20 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.2.0] - 2026-12-14
+
+### Neu
+- Seriennummern: Bei Artikeln mit Seriennummer (z. B. Grills) zeigt die Bestandsansicht je Lager jede einzelne Seriennummer mit ihrer Bemerkung aus SelectLine. Chargen werden genauso angezeigt
+- Bemerkungen wie „B-Ware“, „beschädigt“, „Kratzer“ oder „Ausstellung“ werden farbig hervorgehoben
+- Suchfeld in der Bestandsansicht, um nach Seriennummer oder Bemerkung zu filtern (ab mehr als 5 Positionen)
+- In der Trefferliste sind Seriennummern-Artikel mit „SN“ gekennzeichnet, in der Artikelansicht steht „mit Seriennummer“
+- Zusätzliche Kennzahlen, sofern SelectLine sie liefert: Gepackt, In Produktion, Bestand Sperrlager
+
+### Geändert
+- Mehrere Bestandszeilen desselben Lagers (je Seriennummer, Charge oder Lagerplatz) werden zu einer Lagersumme zusammengefasst
+- Einzelne Seriennummern-Stücke gelten in der Ampel als „verfügbar“ und nicht mehr als „knapp“
+- Einkaufswerte werden Mitarbeitern nicht angezeigt
+
 ## [1.1.0] - 2026-12-14
 
 ### Neu

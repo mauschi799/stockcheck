@@ -140,7 +140,27 @@ const mapArticle = (a) => ({
   // Manche API-Versionen liefern den Gesamtbestand direkt am Artikel mit
   bestandArtikel: num(pick(a, ['Stock', 'StockAmount', 'StockQuantity', 'Bestand', 'TotalStock'])),
   inaktiv:       a?.Inactive === true || a?.IsInactive === true || a?.Inaktiv === true,
+  serienart:     serienart(pick(a, ['SerialNumberType', 'SerialChargeType', 'SerialBatchType', 'SerialNumberHandling', 'SerialType', 'BatchType', 'SerieCharge', 'SerienChargen'])),
+  // Kennzahlen, die SelectLine am Artikel führt (Kopf der Lagermaske)
+  kennzahlen: {
+    bestellt:   num(pick(a, ['OrderedQuantity', 'Ordered', 'OrderedStock', 'Bestellt'])),
+    reserviert: num(pick(a, ['ReservedQuantity', 'Reserved', 'ReservedStock', 'Reserviert'])),
+    produktion: num(pick(a, ['ProductionQuantity', 'Production', 'InProduction', 'Produktion'])),
+    gepackt:    num(pick(a, ['PackedQuantity', 'Packed', 'Gepackt'])),
+    gesperrt:   num(pick(a, ['LockedStock', 'BlockedStock', 'StockLocked', 'Sperrlagerbestand', 'BestandSperrlager'])),
+  },
 });
+
+// "Serie/Charge" am Artikel: Seriennummer, Charge oder keine.
+// SelectLine liefert das je nach Version als Text oder Zahl (0 = keine, 1 = Seriennummer, 2 = Charge).
+function serienart(v) {
+  if (v === null || v === undefined || v === '') return null;
+  const t = String(v).toLowerCase();
+  if (t === '0' || t === 'none' || t === 'keine' || t === 'false') return null;
+  if (t === '2' || t.includes('charge') || t.includes('batch') || t === 'c') return 'charge';
+  if (t === '1' || t.includes('serie') || t.includes('serial') || t === 's' || t === 'true') return 'seriennummer';
+  return null;
+}
 
 // Lagerbestand je Lager. Typische Felder der Mobile API zuerst, dann Fallbacks.
 const mapStock = (s) => {
@@ -153,6 +173,10 @@ const mapStock = (s) => {
   let verfuegbar   = num(pick(s, ['Available', 'AvailableQuantity', 'AvailableStock', 'AvailableAmount', 'Verfuegbar', 'Disposable']));
   if (verfuegbar === null && bestand !== null) verfuegbar = bestand - (reserviert || 0);
   return {
+    seriennummer: pick(s, ['SerialNumber', 'SerialNo', 'Serial', 'Seriennummer', 'SerialNumberText']) || null,
+    charge:       pick(s, ['BatchNumber', 'Batch', 'ChargeNumber', 'Charge', 'Charg', 'LotNumber']) || null,
+    bemerkung:    pick(s, ['Remark', 'Note', 'Notes', 'Comment', 'Bemerkung', 'Memo', 'Text']) || null,
+    gepackt:      num(pick(s, ['Packed', 'PackedQuantity', 'PackedAmount', 'Gepackt'])),
     lagerNr:    lagerNr !== null && lagerNr !== undefined ? String(lagerNr) : '',
     lagerName:  pick(s, ['StorageName', 'WarehouseName', 'StockName', 'StorageDescription', 'LagerName', 'Description']) || lagerObjName || null,
     lagerplatz: pick(s, ['StorageLocation', 'StorageBin', 'BinLocation', 'Lagerplatz', 'Location']) || null,
@@ -162,6 +186,49 @@ const mapStock = (s) => {
     verfuegbar,
     mindestbestand: num(pick(s, ['MinimumStock', 'MinStock', 'Mindestbestand', 'ReorderLevel'])),
   };
+};
+
+/**
+ * Fasst Bestandszeilen je Lager zusammen. SelectLine liefert bei Seriennummern-/Chargenartikeln
+ * eine Zeile je Seriennummer bzw. Charge (mit eigener Bemerkung) – die bleiben als Positionen erhalten.
+ */
+const sumOrNull = (vals) => {
+  const v = vals.filter(x => x !== null && x !== undefined);
+  return v.length ? v.reduce((a, b) => a + b, 0) : null;
+};
+const gruppiereLager = (zeilen) => {
+  const map = new Map();
+  for (const z of zeilen) {
+    const key = z.lagerNr || '';
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(z);
+  }
+  return [...map.entries()].map(([lagerNr, rows]) => {
+    const bestand = sumOrNull(rows.map(r => r.bestand));
+    const reserviert = sumOrNull(rows.map(r => r.reserviert));
+    const verfuegbar = sumOrNull(rows.map(r => r.verfuegbar));
+    const plaetze = [...new Set(rows.map(r => r.lagerplatz).filter(Boolean))];
+    // Einzelpositionen nur, wenn sie zusätzliche Information tragen
+    const detail = rows.length > 1 || rows.some(r => r.seriennummer || r.charge || r.bemerkung);
+    return {
+      lagerNr,
+      lagerName: rows.find(r => r.lagerName)?.lagerName || null,
+      lagerplatz: plaetze.length === 1 ? plaetze[0] : (plaetze.length > 1 ? `${plaetze.length} Plätze` : null),
+      bestand,
+      reserviert,
+      bestellt: sumOrNull(rows.map(r => r.bestellt)),
+      gepackt: sumOrNull(rows.map(r => r.gepackt)),
+      verfuegbar,
+      mindestbestand: rows.find(r => r.mindestbestand !== null)?.mindestbestand ?? null,
+      positionen: detail ? rows
+        // leere Seriennummern-Zeilen (Bestand 0) nicht anzeigen
+        .filter(r => !(r.seriennummer && (r.bestand ?? 0) === 0))
+        .map(r => ({
+          seriennummer: r.seriennummer, charge: r.charge, bemerkung: r.bemerkung,
+          lagerplatz: r.lagerplatz, bestand: r.bestand, gepackt: r.gepackt,
+        })) : [],
+    };
+  });
 };
 
 // ── Artikelsuche ──────────────────────────────────────────────────────────────
@@ -301,7 +368,13 @@ const getStock = async (artikelnummer, { fresh = false } = {}) => {
   if (!fresh && hit && Date.now() - hit.at < STOCK_TTL) return hit.data;
 
   const [artikel, raw] = await Promise.all([getArticle(artikelnummer), getArticleStocksRaw(artikelnummer)]);
-  const lager = raw.map(mapStock);
+  const zeilen = raw.map(mapStock);
+  const lager = gruppiereLager(zeilen);
+  // Serienart auch aus den Bestandszeilen ableiten, falls der Artikel sie nicht mitliefert
+  if (artikel && !artikel.serienart) {
+    if (zeilen.some(z => z.seriennummer)) artikel.serienart = 'seriennummer';
+    else if (zeilen.some(z => z.charge)) artikel.serienart = 'charge';
+  }
   const data = { artikel, lager, raw, abgerufenAm: new Date().toISOString() };
   _stockCache.set(artikelnummer, { at: Date.now(), data });
   return data;
@@ -388,10 +461,26 @@ const fetchAllArticles = async (onProgress = () => {}) => {
 // ── Demo-Daten (SELECTLINE_DEMO=true) ─────────────────────────────────────────
 const demo = (() => {
   const LAGER = [
-    { lagerNr: '1', lagerName: 'Hauptlager' },
-    { lagerNr: '2', lagerName: 'Filiale Trier' },
-    { lagerNr: '3', lagerName: 'Filiale Bengel' },
+    { lagerNr: '10', lagerName: 'Bengel - Hauptlager' },
+    { lagerNr: '20', lagerName: 'Trier - Filiale' },
+    { lagerNr: '30', lagerName: 'Frei - Außenlager' },
   ];
+  // Seriennummern-Artikel (Grills): je Seriennummer eine Bestandszeile mit Bemerkung
+  const SERIEN = {
+    'RPS425RSIBPSS-2': [
+      ['10', '02-CE-5747176', 'BE - Hauptlager / 21.08.'],
+      ['10', '05-CE-5808691', 'BE - Hauptlager / 21.08.'],
+      ['10', '04-CE-5808692', 'BE - Hauptlager / 21.08.'],
+      ['10', '03-CE-5808693', 'BE - Hauptlager / 21.08.'],
+      ['10', 'CE-5780095', 'BE - B-WARE - beschädigt'],
+      ['20', '01-CE-5811020', 'TR - Ausstellung'],
+    ],
+    'RXT525SIBPSS-1': [
+      ['10', 'CE-5902211', 'BE - Hauptlager / 02.09.'],
+      ['30', 'CE-5902215', 'FR - Kratzer Deckel, B-Ware'],
+    ],
+    'PRO665RSIBPSS-3': [],
+  };
   const ARTIKEL = [
     ['10011', 'Propangas 11 kg Füllung', 'Stk', '4006381333931'],
     ['10033', 'Propangas 33 kg Füllung', 'Stk', '4006381333948'],
@@ -418,17 +507,30 @@ const demo = (() => {
     ['60010', 'Grillbriketts 5 kg', 'Sack', null],
     ['60020', 'Anzündwürfel 32 Stück', 'Pck', null],
     ['70001', 'Heizstrahler Terrasse', 'Stk', null],
+    ['RPS425RSIBPSS-2', 'Rogue PRO-S 425 RSIB Edelstahl', 'Stk', null],
+    ['RXT525SIBPSS-1', 'Rogue XT 525 SIB Edelstahl', 'Stk', null],
+    ['PRO665RSIBPSS-3', 'Prestige PRO 665 RSIB Edelstahl', 'Stk', null],
   ].map(([artikelnummer, bezeichnung, einheit, ean]) => ({
     artikelnummer, bezeichnung, zusatz: null, einheit, ean, gruppe: null, bestandArtikel: null, inaktiv: false,
   }));
   // deterministische "Zufalls"-Bestände je Artikel/Lager
   const seed = (s) => { let x = 2166136261; for (const c of s) { x ^= c.charCodeAt(0); x = Math.imul(x, 16777619) >>> 0; } return x % 9973; };
-  const stockFor = (a) => LAGER.map((l, i) => {
-    const n = seed(a.artikelnummer + l.lagerNr);
-    const bestand = i === 2 && n % 4 === 0 ? 0 : n % 120;
-    const reserviert = Math.min(bestand, n % 9);
-    return { ...l, lagerplatz: `R${(n % 12) + 1}-${(n % 5) + 1}`, bestand, reserviert, bestellt: n % 3 === 0 ? 20 : 0, verfuegbar: bestand - reserviert, mindestbestand: 10 };
-  });
+  const stockFor = (a) => {
+    const serien = SERIEN[a.artikelnummer];
+    if (serien) {
+      return serien.map(([lagerNr, sn, bem]) => ({
+        ...LAGER.find(l => l.lagerNr === lagerNr), lagerplatz: null, seriennummer: sn, charge: null, bemerkung: bem,
+        bestand: 1, reserviert: 0, bestellt: null, gepackt: 0, verfuegbar: 1, mindestbestand: null,
+      }));
+    }
+    return LAGER.map((l, i) => {
+      const n = seed(a.artikelnummer + l.lagerNr);
+      const bestand = i === 2 && n % 4 === 0 ? 0 : n % 120;
+      const reserviert = Math.min(bestand, n % 9);
+      return { ...l, lagerplatz: `R${(n % 12) + 1}-${(n % 5) + 1}`, seriennummer: null, charge: null, bemerkung: null,
+        bestand, reserviert, bestellt: n % 3 === 0 ? 20 : 0, gepackt: 0, verfuegbar: bestand - reserviert, mindestbestand: 10 };
+    });
+  };
   return {
     search: (t) => {
       const s = t.toLowerCase();
@@ -438,9 +540,10 @@ const demo = (() => {
     article: (nr) => ARTIKEL.find(a => a.artikelnummer === nr) || null,
     all: () => ARTIKEL.map(a => ({ ...a })),
     stock: (nr) => {
-      const artikel = ARTIKEL.find(a => a.artikelnummer === nr) || null;
-      const lager = artikel ? stockFor(artikel) : [];
-      return { artikel, lager, raw: lager, abgerufenAm: new Date().toISOString() };
+      const a = ARTIKEL.find(x => x.artikelnummer === nr) || null;
+      const artikel = a ? { ...a, serienart: SERIEN[nr] ? 'seriennummer' : null, kennzahlen: {} } : null;
+      const zeilen = a ? stockFor(a) : [];
+      return { artikel, lager: gruppiereLager(zeilen), raw: zeilen, abgerufenAm: new Date().toISOString() };
     },
   };
 })();
@@ -457,4 +560,5 @@ module.exports = {
   // für Tests
   mapArticle,
   mapStock,
+  gruppiereLager,
 };

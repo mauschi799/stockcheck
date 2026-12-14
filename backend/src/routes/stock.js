@@ -49,10 +49,11 @@ const mapLimit = async (items, limit, fn) => {
 
 const kurzbestand = async (user, nr) => {
   try {
-    const { lager } = await sl.getStock(nr);
+    const { lager, artikel } = await sl.getStock(nr);
     merkeLager(lager);
     const s = sichtbar(user, lager);
-    return { bestand: summe(s, 'bestand'), verfuegbar: summe(s, 'verfuegbar'), lagerAnzahl: s.length };
+    const serien = s.some(l => l.positionen?.some(p => p.seriennummer));
+    return { bestand: summe(s, 'bestand'), verfuegbar: summe(s, 'verfuegbar'), lagerAnzahl: s.length, serien };
   } catch {
     return { bestand: null, verfuegbar: null, lagerAnzahl: null, fehler: true };
   }
@@ -88,16 +89,25 @@ router.get('/article/:nr', async (req, res) => {
       .sort((a, b) => String(a.lagerNr).localeCompare(String(b.lagerNr), 'de', { numeric: true }));
     const { _raw, ...artikel } = data.artikel || { artikelnummer: req.params.nr, bezeichnung: '' };
     const istAdmin = req.user.role === 'administrator';
+    const eingeschraenkt = !istAdmin && (req.user.lager?.length || 0) > 0;
+    const kz = artikel.kennzahlen || {};
     res.json({
       artikel,
       lager,
       summe: {
         bestand:    summe(lager, 'bestand'),
-        reserviert: summe(lager, 'reserviert'),
-        bestellt:   summe(lager, 'bestellt'),
-        verfuegbar: summe(lager, 'verfuegbar'),
+        // Reserviert/Bestellt führt SelectLine oft nur am Artikel, nicht je Lager.
+        // Bei eingeschränkten Mitarbeitern nur Lagerwerte zeigen (Artikelwerte gelten für alle Lager).
+        reserviert: summe(lager, 'reserviert') ?? (eingeschraenkt ? null : kz.reserviert ?? null),
+        bestellt:   summe(lager, 'bestellt') ?? (eingeschraenkt ? null : kz.bestellt ?? null),
+        gepackt:    summe(lager, 'gepackt') ?? (eingeschraenkt ? null : kz.gepackt ?? null),
+        verfuegbar: summe(lager, 'reserviert') === null && !eingeschraenkt && kz.reserviert != null && summe(lager, 'bestand') !== null
+          ? summe(lager, 'bestand') - kz.reserviert
+          : summe(lager, 'verfuegbar'),
       },
-      eingeschraenkt: !istAdmin && (req.user.lager?.length || 0) > 0,
+      // Weitere Kennzahlen vom Artikel (gelten über alle Lager)
+      kennzahlen: eingeschraenkt ? {} : { produktion: kz.produktion ?? null, gesperrt: kz.gesperrt ?? null },
+      eingeschraenkt,
       abgerufenAm: data.abgerufenAm,
       demo: sl.isDemo(),
       // Rohdaten nur für Administratoren: zum Prüfen der Feldzuordnung
