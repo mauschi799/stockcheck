@@ -542,11 +542,11 @@ const demo = (() => {
     ['RPS425RSIBPSS-2', 'Rogue PRO-S 425 RSIB Edelstahl', 'Stk', null],
     ['RXT525SIBPSS-1', 'Rogue XT 525 SIB Edelstahl', 'Stk', null],
     ['PRO665RSIBPSS-3', 'Prestige PRO 665 RSIB Edelstahl', 'Stk', null],
-    ['109110', 'Aufbau', 'Stk', null],
-    ['108110', 'Lieferung bis 10 km', 'Stk', null],
-    ['108130', 'Lieferung bis 30 km', 'Stk', null],
-    ['108150', 'Lieferung bis 50 km', 'Stk', null],
-    ['108199', 'Lieferung über 50 km', 'Stk', null],
+    ['109110', 'Aufbaupauschale', 'Stk', null],
+    ['108110', 'Lieferpauschale BBQ', 'Stk', null],
+    ['108130', 'Lieferpauschale BBQ', 'Stk', null],
+    ['108150', 'Lieferpauschale BBQ', 'Stk', null],
+    ['108199', 'Lieferpauschale BBQ', 'Stk', null],
   ].map(([artikelnummer, bezeichnung, einheit, ean]) => ({
     artikelnummer, bezeichnung, zusatz: null, einheit, ean, gruppe: null, bestandArtikel: null, inaktiv: false,
     // Netto-VK wie in SelectLine, brutto = netto × 1,19

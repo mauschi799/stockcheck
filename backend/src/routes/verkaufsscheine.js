@@ -123,6 +123,10 @@ router.get('/', async (req, res) => {
   } catch (err) { res.status(500).json({ message: err.message }); }
 });
 
+// Zone an die SelectLine-Bezeichnung anhängen, falls sie dort nicht schon steht
+// (in SelectLine heißen alle Lieferartikel z. B. „Lieferpauschale BBQ“)
+const mitZone = (bez, zusatz) => (/\d+\s*km/i.test(bez) ? bez : `${bez} (${zusatz})`);
+
 // Artikel einer Lieferzone mit Bezeichnung und Preis aus SelectLine
 async function zonenArtikel(zone) {
   let a = null;
@@ -130,7 +134,7 @@ async function zonenArtikel(zone) {
   return {
     bisKm: zone.bisKm,
     artikelnummer: zone.artikelnummer,
-    bezeichnung: a?.bezeichnung || `Lieferung bis ${zone.bisKm} km`,
+    bezeichnung: a?.bezeichnung ? mitZone(a.bezeichnung, `bis ${zone.bisKm} km`) : `Lieferung bis ${zone.bisKm} km`,
     preis: a?.preis ?? null,
   };
 }
@@ -142,7 +146,10 @@ async function weiterArtikel() {
   const ab = letzte ? letzte.bisKm : null;
   let a = null;
   if (nr) { try { a = await selectline.getArticle(nr); } catch { /* SelectLine nicht erreichbar */ } }
-  return { abKm: ab, artikelnummer: nr, bezeichnung: a?.bezeichnung || (ab ? `Lieferung über ${ab} km` : 'Lieferung'), preis: null };
+  const bezeichnung = a?.bezeichnung
+    ? (ab ? mitZone(a.bezeichnung, `über ${ab} km`) : a.bezeichnung)
+    : (ab ? `Lieferung über ${ab} km` : 'Lieferung');
+  return { abKm: ab, artikelnummer: nr, bezeichnung, preis: null };
 }
 
 const aufbauPreis = () => {

@@ -5,6 +5,11 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.0.1] - 2026-12-14
+
+### Geändert
+- Lieferpositionen tragen die Zone im Namen, z. B. „Lieferpauschale BBQ (bis 30 km)“ oder „(über 50 km)“, im Formular und auf dem Ausdruck
+
 ## [1.0.0] - 2026-12-14
 
 Erste Version von Stockcheck.
