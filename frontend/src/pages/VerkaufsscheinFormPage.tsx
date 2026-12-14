@@ -252,13 +252,20 @@ export default function VerkaufsscheinFormPage() {
     },
   });
 
+  // Rückfrage in der Seite statt confirm(): Browser-Dialoge werden in manchen Apps/Webviews unterdrückt
+  const [stornoFrage, setStornoFrage] = useState(false);
   const storno = useMutation({
     mutationFn: (rueckgaengig: boolean) => verkaufsscheinApi.storno(id!, rueckgaengig),
     onSuccess: (s: Verkaufsschein) => {
       qc.setQueryData(['verkaufsschein', id], s);
       qc.invalidateQueries({ queryKey: ['verkaufsscheine'] });
+      setStornoFrage(false);
+      setGespeichert(false);
+      window.scrollTo({ top: 0 });
+      document.querySelector('main')?.scrollTo({ top: 0 });
     },
   });
+  const stornoFehler = (storno.error as any)?.response?.data?.message || (storno.error ? 'Stornieren fehlgeschlagen' : null);
 
   const absenden = () => {
     setVersucht(true);
@@ -458,13 +465,28 @@ export default function VerkaufsscheinFormPage() {
             <Button size="lg" onClick={absenden} loading={speichern.isPending}>
               {istNeu ? <><Printer className="w-4 h-4" />Speichern</> : <><PenLine className="w-4 h-4" />Änderungen speichern</>}
             </Button>
-            {!istNeu && (
-              <Button variant="outline" onClick={() => { if (confirm(`Verkaufsschein ${schein?.nummer} stornieren?`)) storno.mutate(false); }} loading={storno.isPending}>
+            {!istNeu && !stornoFrage && (
+              <Button variant="outline" onClick={() => { storno.reset(); setStornoFrage(true); }}>
                 <Ban className="w-4 h-4" />Stornieren
               </Button>
             )}
           </div>
         )}
+        {!gesperrt && !istNeu && stornoFrage && (
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm">
+            <Ban className="w-5 h-5 flex-shrink-0" />
+            <span className="flex-1 min-w-[12rem]">
+              Verkaufsschein <strong>{schein?.nummer}</strong> wirklich stornieren? Er bleibt in der Liste und kann wiederhergestellt werden.
+            </span>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setStornoFrage(false)} disabled={storno.isPending}>Abbrechen</Button>
+              <Button size="sm" variant="danger" onClick={() => storno.mutate(false)} loading={storno.isPending}>
+                <Ban className="w-4 h-4" />Ja, stornieren
+              </Button>
+            </div>
+          </div>
+        )}
+        {stornoFehler && <p className="text-sm text-red-600">{stornoFehler}</p>}
       </div>
     </div>
   );

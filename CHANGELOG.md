@@ -5,6 +5,11 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.7.2] - 2026-12-14
+
+### Behoben
+- Verkaufsscheine ließen sich auf manchen Geräten nicht stornieren, weil die Sicherheitsabfrage des Browsers dort nicht erscheint. Die Rückfrage „Wirklich stornieren?“ steht jetzt direkt auf der Seite
+
 ## [1.7.1] - 2026-12-14
 
 ### Geändert
