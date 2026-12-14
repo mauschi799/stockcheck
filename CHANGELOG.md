@@ -5,6 +5,11 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.3.2] - 2026-12-14
+
+### Geändert
+- Verkaufsschein: Auf dem Ausdruck steht oben rechts das Maxgas-Logo. Unter Whitelabel → Drucklogo kann es weiterhin durch ein anderes ersetzt werden
+
 ## [1.3.1] - 2026-12-14
 
 ### Geändert

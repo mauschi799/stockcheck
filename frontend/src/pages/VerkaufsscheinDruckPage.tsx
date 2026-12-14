@@ -39,7 +39,8 @@ export default function VerkaufsscheinDruckPage() {
   const adresse = [s.kunde.name, s.kunde.zusatz, s.kunde.strasse, s.kunde.plzOrt].filter(z => z && z.trim());
   while (adresse.length < ADRESS_ZEILEN) adresse.push('');
   const leerZeilen = Math.max(0, MIN_ZEILEN - s.positionen.length);
-  const logo = settings.logos?.print || settings.logos?.sidebar;
+  // Drucklogo aus Whitelabel, sonst das Maxgas-Logo
+  const logo = settings.logos?.print || '/maxgas-logo.png';
   const kreuz = (art: PositionArt, soll: PositionArt) => (art === soll ? '✕' : '');
 
   return (
