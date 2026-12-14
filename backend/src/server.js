@@ -13,6 +13,7 @@ const stockRoutes   = require('./routes/stock');
 const brandRoutes   = require('./routes/brand');
 const debugRoutes   = require('./routes/debug');
 const versionRoutes = require('./routes/version');
+const artikelIndex  = require('./services/artikelIndex');
 
 const app = express();
 
@@ -47,6 +48,7 @@ mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/stockchec
     console.log('✅ MongoDB verbunden');
     if (process.env.SELECTLINE_DEMO === 'true') console.log('⚠️  SelectLine-Demo-Modus aktiv (SELECTLINE_DEMO=true) – es werden Beispieldaten angezeigt');
     app.listen(PORT, () => console.log(`🚀 Stockcheck läuft auf Port ${PORT}`));
+    artikelIndex.init().catch(err => console.warn('[Index] Start fehlgeschlagen:', err.message));
   })
   .catch(err => { console.error('❌ MongoDB:', err.message); process.exit(1); });
 

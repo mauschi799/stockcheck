@@ -5,6 +5,17 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.1.0] - 2026-12-14
+
+### Neu
+- Intelligente Suche: Artikel werden auch bei Tippfehlern, vertauschten Buchstaben oder ähnlich klingender Schreibweise gefunden (z. B. „drukregler“ → Druckregler, „kartushe“ → Kartusche). Größenangaben wie „11 kg“ werden dabei nie mit „33 kg“ verwechselt
+- Gibt es keinen exakten Treffer, weist die Suche darauf hin und zeigt die ähnlichsten Artikel
+- Neue Seite „SelectLine & Artikel“ für Administratoren: Verbindungstest, Stand des Artikelverzeichnisses und Button „Jetzt abgleichen“. Das Verzeichnis wird zusätzlich automatisch alle 6 Stunden aus SelectLine aktualisiert, die Bestände kommen weiterhin immer live
+
+### Geändert
+- Benutzerverwaltung ist in der Seitenleiste jetzt immer sichtbar (Bereich „Verwaltung“, nicht mehr zugeklappt)
+- Auf Tablet und Handy zeigt die Benutzerverwaltung Karten mit gut erreichbaren Knöpfen „Bearbeiten“ und „Löschen“; am PC öffnet ein Klick auf die Zeile den Bearbeiten-Dialog
+
 ## [1.0.0] - 2026-12-14
 
 ### Neu

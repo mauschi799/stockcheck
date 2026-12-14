@@ -307,6 +307,84 @@ const getStock = async (artikelnummer, { fresh = false } = {}) => {
   return data;
 };
 
+// ── Alle Artikel laden (für den lokalen Suchindex) ─────────────────────────────
+// Die Mobile API liefert pro Abfrage nur wenige Datensätze (~10) und ignoriert skip.
+// Darum wird wie im Orderdesk per Schlüssel geblättert: `Number GT '<letzte Nummer>'`.
+let _articleGtStyle = null; // 'quoted' | 'plain'
+const MAX_ARTICLE_PAGES = 5000;
+
+const articleNr = (a) => String(pick(a, ['Number', 'ArticleNumber', 'Code']) ?? '');
+// Größte Nummer der Seite: numerisch wenn alle numerisch, sonst Textvergleich
+const maxArticleNr = (page) => {
+  const nums = page.map(articleNr).filter(Boolean);
+  if (!nums.length) return null;
+  if (nums.every(n => /^\d+$/.test(n))) return nums.reduce((a, b) => (BigInt(b) > BigInt(a) ? b : a));
+  return nums.reduce((a, b) => (b.toUpperCase() > a.toUpperCase() ? b : a));
+};
+
+/**
+ * Lädt alle Artikel aus SelectLine.
+ * @param {(n:number)=>void} onProgress  wird nach jeder Seite mit der bisherigen Anzahl aufgerufen
+ * @returns {{ artikel: object[], abfragen: number, warnungen: string[] }}
+ */
+const fetchAllArticles = async (onProgress = () => {}) => {
+  if (isDemo()) return { artikel: demo.all(), abfragen: 1, warnungen: [] };
+
+  const seen = new Map();
+  const warnungen = [];
+  let abfragen = 0;
+  const addPage = (page) => {
+    let neu = 0;
+    for (const raw of page) {
+      const m = mapArticle(raw);
+      if (m.artikelnummer && !seen.has(m.artikelnummer)) { seen.set(m.artikelnummer, m); neu++; }
+    }
+    return neu;
+  };
+
+  // Erste Seite: ohne Filter
+  let page = extractList(await slGet('/Articles', { take: 500 }));
+  abfragen++;
+  addPage(page);
+  onProgress(seen.size);
+
+  while (page.length > 0 && abfragen < MAX_ARTICLE_PAGES) {
+    const last = maxArticleNr(page);
+    if (!last) break;
+    const styles = _articleGtStyle ? [_articleGtStyle] : ['quoted', 'plain'];
+    let next = null;
+    for (const style of styles) {
+      const value = style === 'quoted' ? `'${q(last)}'` : last;
+      try {
+        const p = extractList(await slGet('/Articles', { filter: `Number GT ${value}`, take: 500 }));
+        abfragen++;
+        if (p.length === 0 || p.some(a => !seen.has(articleNr(a)))) {
+          if (!_articleGtStyle && p.length) { _articleGtStyle = style; console.log(`[SL] ✓ Artikel-Blättern mit Number GT (${style})`); }
+          next = p;
+          break;
+        }
+      } catch (err) {
+        abfragen++;
+        if (!isProbeMiss(err)) throw err;
+      }
+    }
+    if (next === null) {
+      warnungen.push(`Weiterblättern nach Artikel ${last} nicht möglich – Index evtl. unvollständig (${seen.size} Artikel geladen).`);
+      break;
+    }
+    if (next.length === 0) break;
+    const neu = addPage(next);
+    page = next;
+    onProgress(seen.size);
+    if (neu === 0) {
+      warnungen.push(`Abgleich bei Artikel ${last} hängen geblieben – Index evtl. unvollständig.`);
+      break;
+    }
+  }
+  if (abfragen >= MAX_ARTICLE_PAGES) warnungen.push(`Abbruch nach ${MAX_ARTICLE_PAGES} Abfragen.`);
+  return { artikel: [...seen.values()], abfragen, warnungen };
+};
+
 // ── Demo-Daten (SELECTLINE_DEMO=true) ─────────────────────────────────────────
 const demo = (() => {
   const LAGER = [
@@ -325,6 +403,21 @@ const demo = (() => {
     ['40001', 'Campinggas-Kartusche CV 300', 'Stk', '3138520053005'],
     ['50010', 'Kohlensäure 10 kg Füllung', 'Stk', null],
     ['60001', 'Grillkohle 10 kg Sack', 'Sack', '4001234000017'],
+    ['10111', 'Butangas 11 kg Füllung', 'Stk', null],
+    ['10211', 'Propangas 11 kg Staplerflasche Füllung', 'Stk', null],
+    ['30101', 'Druckregler 30 mbar', 'Stk', '4012345678925'],
+    ['30120', 'Gasschlauch 3 m', 'Stk', '4012345678932'],
+    ['30130', 'Schlauchschelle 8-16 mm', 'Stk', null],
+    ['30140', 'Gasdruckmanometer', 'Stk', null],
+    ['40002', 'Campinggas-Kartusche CP 250', 'Stk', '3138520053012'],
+    ['40010', 'Gaskocher 1-flammig', 'Stk', null],
+    ['50002', 'Kohlensäure 2 kg Füllung', 'Stk', null],
+    ['50020', 'Sauerstoff 10 l Füllung', 'Stk', null],
+    ['50030', 'Acetylen 10 l Füllung', 'Stk', null],
+    ['50040', 'Argon 20 l Füllung', 'Stk', null],
+    ['60010', 'Grillbriketts 5 kg', 'Sack', null],
+    ['60020', 'Anzündwürfel 32 Stück', 'Pck', null],
+    ['70001', 'Heizstrahler Terrasse', 'Stk', null],
   ].map(([artikelnummer, bezeichnung, einheit, ean]) => ({
     artikelnummer, bezeichnung, zusatz: null, einheit, ean, gruppe: null, bestandArtikel: null, inaktiv: false,
   }));
@@ -343,6 +436,7 @@ const demo = (() => {
       return { treffer, hinweis: null };
     },
     article: (nr) => ARTIKEL.find(a => a.artikelnummer === nr) || null,
+    all: () => ARTIKEL.map(a => ({ ...a })),
     stock: (nr) => {
       const artikel = ARTIKEL.find(a => a.artikelnummer === nr) || null;
       const lager = artikel ? stockFor(artikel) : [];
@@ -358,6 +452,7 @@ module.exports = {
   searchArticles,
   getArticle,
   getStock,
+  fetchAllArticles,
   isDemo,
   // für Tests
   mapArticle,

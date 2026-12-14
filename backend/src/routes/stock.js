@@ -5,6 +5,7 @@ const express = require('express');
 const User = require('../models/User');
 const { auth, requireRole } = require('../middleware/auth');
 const sl = require('../services/selectlineService');
+const artikelIndex = require('../services/artikelIndex');
 
 const router = express.Router();
 router.use(auth);
@@ -62,12 +63,14 @@ router.get('/search', async (req, res) => {
   const term = String(req.query.q || '').trim();
   if (term.length < 2) return res.status(400).json({ message: 'Bitte mindestens 2 Zeichen eingeben' });
   try {
-    const { treffer, hinweis } = await sl.searchArticles(term);
+    const { treffer, hinweis, unscharf, quelle } = await artikelIndex.suche(term);
     const begrenzt = treffer.slice(0, 25);
     const bestaende = await mapLimit(begrenzt, 5, a => kurzbestand(req.user, a.artikelnummer));
     res.json({
       treffer: begrenzt.map((a, i) => ({ ...a, ...bestaende[i] })),
       hinweis,
+      unscharf,   // true = nur ähnliche Treffer (Tippfehler korrigiert)
+      quelle,
       demo: sl.isDemo(),
     });
   } catch (err) { fehler(res, err); }
@@ -114,6 +117,17 @@ router.get('/lager', requireRole('administrator'), (req, res) => {
 router.get('/test', requireRole('administrator'), async (req, res) => {
   try { res.json(await sl.testConnection()); }
   catch (err) { res.json({ connected: false, message: err.message }); }
+});
+
+// GET /api/stock/index – Stand des Artikelindex (Admin)
+router.get('/index', requireRole('administrator'), async (req, res) => {
+  res.json(await artikelIndex.status());
+});
+
+// POST /api/stock/index/sync – Artikel jetzt abgleichen (Admin)
+router.post('/index/sync', requireRole('administrator'), async (req, res) => {
+  const r = await artikelIndex.sync(req.user.name);
+  res.status(r.gestartet ? 202 : 409).json(r);
 });
 
 // ── Merkliste ────────────────────────────────────────────────────────────────

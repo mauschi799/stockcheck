@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { PackageSearch, Search, Star, Users, ScrollText, Settings, LogOut, Paintbrush, Terminal, Menu, X, ChevronDown, Info } from 'lucide-react';
+import { PackageSearch, Search, Star, Users, ScrollText, Settings, LogOut, Paintbrush, Terminal, Menu, X, ChevronDown, Info, Database } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { useBrandStore } from '../../store/brandStore';
 import { authApi } from '../../api';
@@ -39,32 +39,21 @@ export default function Layout() {
         { to: '/merkliste', label: 'Merkliste', icon: Star },
       ]
     },
+    isAdmin && {
+      label: 'Verwaltung',
+      items: [
+        { to: '/benutzer', label: 'Benutzer', icon: Users },
+        { to: '/selectline', label: 'SelectLine & Artikel', icon: Database },
+        ...(features?.showAuditLog !== false ? [{ to: '/audit', label: 'Audit-Log', icon: ScrollText }] : []),
+        { to: '/api-tester', label: 'API Tester', icon: Terminal },
+      ]
+    },
     {
       label: 'Einstellungen',
-      collapsible: isAdmin,
       items: [
         ...(isAdmin ? [{ to: '/whitelabel', label: 'Whitelabel', icon: Paintbrush }] : []),
         ...(isAdmin ? [{ to: '/application', label: 'Application', icon: Info }] : []),
         { to: '/einstellungen', label: 'Mein Konto', icon: Settings },
-      ]
-    },
-    isAdmin && {
-      label: 'Verwaltung',
-      collapsible: true,
-      items: [
-        { to: '/benutzer', label: 'Benutzer', icon: Users },
-      ]
-    },
-    isAdmin && {
-      label: 'API Tester',
-      standalone: true,
-      items: [{ to: '/api-tester', label: 'API Tester', icon: Terminal }]
-    },
-    isAdmin && {
-      label: 'Audit-Log',
-      standalone: true,
-      items: [
-        ...(features?.showAuditLog !== false ? [{ to: '/audit', label: 'Audit-Log', icon: ScrollText }] : []),
       ]
     },
   ].filter(g => g && g.items.length > 0) as NavGroup[];

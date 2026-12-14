@@ -12,6 +12,9 @@ Stockcheck **liest nur** aus SelectLine und schreibt nie zurück.
 
 - **Bestandsabfrage**: Suche nach Artikelnummer, Bezeichnung oder EAN. Jeder Treffer zeigt gleich
   den verfügbaren Bestand mit Ampel.
+- **Intelligente Suche**: verzeiht Tippfehler, vertauschte Buchstaben und ähnlich klingende Schreibweisen
+  (Damerau-Levenshtein + Kölner Phonetik), versteht Umlaute und „11kg“ = „11 kg“. Zahlen werden nie
+  unscharf verglichen.
 - **Artikelansicht**: Bestand, Reserviert, Bestellt und Verfügbar je Lager plus Summe, Zeitpunkt der
   Abfrage und „Aktualisieren“ (umgeht den 30-Sekunden-Cache).
 - **Merkliste** je Benutzer für häufig geprüfte Artikel.
@@ -50,7 +53,17 @@ probiert Stockcheck mehrere Varianten durch und merkt sich die erste funktionier
 sind. Fehlt ein Feld, wird die Zuordnung in `mapStock` / `mapArticle` in
 `backend/src/services/selectlineService.js` ergänzt.
 
-Hinweis: Die Mobile API liefert pro Abfrage nur etwa 10 Treffer. Wer genauer sucht, findet schneller.
+### Artikelindex
+
+Die Mobile API kann keine unscharfe Suche und liefert nur etwa 10 Treffer pro Abfrage. Stockcheck hält
+deshalb eine lokale Kopie der **Artikelstammdaten** (Nummer, Bezeichnung, EAN, Einheit, Gruppe) in
+MongoDB und sucht darin fehlertolerant. **Bestände werden nicht gespeichert**, sie kommen immer live aus
+SelectLine.
+
+- Abgleich beim Serverstart (falls älter als das Intervall), danach alle `ARTIKEL_SYNC_STUNDEN` (Standard 6)
+  und per Button unter **Verwaltung → SelectLine & Artikel**.
+- Beim Abgleich wird per `Number GT '<letzte Nummer>'` durch alle Artikel geblättert.
+- Solange der Index leer ist oder ein Artikel darin fehlt, wird direkt in SelectLine gesucht.
 
 Empfehlung: Für Stockcheck einen eigenen SelectLine-API-Benutzer mit reinen Leserechten anlegen.
 
@@ -108,6 +121,8 @@ POST   /api/stock/favoriten         { artikelnummer, bezeichnung }
 DELETE /api/stock/favoriten/:nr
 GET    /api/stock/lager             bisher gesehene Lager (Admin)
 GET    /api/stock/test              SelectLine-Verbindungstest (Admin)
+GET    /api/stock/index             Stand des Artikelindex (Admin)
+POST   /api/stock/index/sync        Artikel jetzt abgleichen (Admin)
 GET    /api/users ...               Benutzerverwaltung (Admin)
 GET    /api/version                 Version / Update-Prüfung
 ```

@@ -12,6 +12,7 @@ import SettingsPage from './pages/SettingsPage';
 import ApplicationPage from './pages/ApplicationPage';
 import WhitelabelPage from './pages/WhitelabelPage';
 import ApiTesterPage from './pages/ApiTesterPage';
+import SelectLinePage from './pages/SelectLinePage';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore(s => s.isAuthenticated);
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="bestand/:nr" element={<ArtikelBestandPage />} />
           <Route path="merkliste" element={<MerklistePage />} />
           {features?.showAuditLog !== false && <Route path="audit" element={<AdminRoute><AuditPage /></AdminRoute>} />}
+          <Route path="selectline" element={<AdminRoute><SelectLinePage /></AdminRoute>} />
           <Route path="api-tester" element={<AdminRoute><ApiTesterPage /></AdminRoute>} />
           <Route path="benutzer" element={<AdminRoute><UsersPage /></AdminRoute>} />
           <Route path="application" element={<AdminRoute><ApplicationPage /></AdminRoute>} />

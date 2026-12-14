@@ -66,6 +66,8 @@ export const stockApi = {
     api.get(`/stock/article/${encodeURIComponent(nr)}`, { params: fresh ? { fresh: 1 } : undefined, timeout: 30000 }).then(r => r.data),
   lager: () => api.get('/stock/lager').then(r => r.data),
   test: () => api.get('/stock/test').then(r => r.data),
+  index: () => api.get('/stock/index').then(r => r.data),
+  sync: () => api.post('/stock/index/sync').then(r => r.data),
   favoriten: (mitBestand = true) =>
     api.get('/stock/favoriten', { params: mitBestand ? undefined : { ohneBestand: 1 }, timeout: 60000 }).then(r => r.data),
   favoritHinzu: (artikelnummer: string, bezeichnung: string) =>
