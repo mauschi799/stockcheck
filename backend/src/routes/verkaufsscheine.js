@@ -1,0 +1,165 @@
+/**
+ * /api/verkaufsscheine – Verkaufsscheine (Auftragszettel für die Kasse)
+ * Werden nur in Stockcheck gespeichert, nichts wird nach SelectLine geschrieben.
+ */
+const express = require('express');
+const Verkaufsschein = require('../models/Verkaufsschein');
+const { auth } = require('../middleware/auth');
+const { createAuditLog } = require('../services/auditService');
+
+const router = express.Router();
+router.use(auth);
+
+const text = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+// Eingaben bereinigen und prüfen. Liefert { daten } oder { fehler }.
+function pruefe(body) {
+  const k = body.kunde || {};
+  const kunde = {
+    name: text(k.name, 120), zusatz: text(k.zusatz, 120), strasse: text(k.strasse, 120),
+    plzOrt: text(k.plzOrt, 120), telefon: text(k.telefon, 60),
+  };
+  const positionen = (Array.isArray(body.positionen) ? body.positionen : [])
+    .map(p => ({
+      artikelnummer: text(p.artikelnummer, 60),
+      bezeichnung: text(p.bezeichnung, 200),
+      seriennummer: text(p.seriennummer, 80) || null,
+      lagerNr: p.lagerNr != null ? text(String(p.lagerNr), 20) || null : null,
+      lagerName: text(p.lagerName, 80) || null,
+      bemerkung: text(p.bemerkung, 200) || null,
+      menge: Number(p.menge) > 0 ? Math.min(Number(p.menge), 99999) : 1,
+      einheit: text(p.einheit, 20) || 'Stk',
+      art: Verkaufsschein.ARTEN.includes(p.art) ? p.art : null,
+    }))
+    .filter(p => p.bezeichnung || p.artikelnummer)
+    .map(p => ({ ...p, bezeichnung: p.bezeichnung || p.artikelnummer }));
+
+  const fehler = {};
+  if (!kunde.name) fehler.name = 'Vor- und Nachname angeben';
+  if (positionen.length === 0) fehler.positionen = 'Mindestens einen Artikel angeben';
+  if (positionen.length > 50) fehler.positionen = 'Höchstens 50 Positionen';
+  // Wie auf dem Papierformular: je Artikel ankreuzen, wie er zum Kunden kommt
+  const ohneArt = positionen.find(p => !p.art);
+  if (ohneArt) fehler.art = `Bei „${ohneArt.bezeichnung}“ Abholung, Lieferung oder mitgenommen wählen`;
+  // Bei Lieferung wird die vollständige Adresse gebraucht
+  if (positionen.some(p => p.art === 'lieferung')) {
+    if (!kunde.strasse) fehler.strasse = 'Für die Lieferung Straße und Hausnummer angeben';
+    if (!kunde.plzOrt) fehler.plzOrt = 'Für die Lieferung PLZ und Ort angeben';
+    if (!kunde.telefon) fehler.telefon = 'Für die Lieferung eine Telefonnummer angeben';
+  }
+  if (Object.keys(fehler).length) return { fehler };
+  return {
+    daten: { kunde, positionen, aufbau: !!body.aufbau, karton: !!body.karton, notiz: text(body.notiz, 1000) },
+  };
+}
+
+const darfAendern = (user, schein) =>
+  user.role === 'administrator' || String(schein.erstelltVon) === String(user._id);
+
+// Seriennummern, die schon auf einem (nicht stornierten) Verkaufsschein stehen
+async function belegteSerien(seriennummern, ausserId = null) {
+  const sn = seriennummern.filter(Boolean);
+  if (!sn.length) return [];
+  const q = { storniert: false, 'positionen.seriennummer': { $in: sn } };
+  if (ausserId) q._id = { $ne: ausserId };
+  const scheine = await Verkaufsschein.find(q).select('nummer datum kunde.name positionen.seriennummer').lean();
+  const treffer = [];
+  for (const s of scheine) for (const p of s.positionen) {
+    if (p.seriennummer && sn.includes(p.seriennummer)) treffer.push({ seriennummer: p.seriennummer, nummer: s.nummer, datum: s.datum, kunde: s.kunde.name, id: s._id });
+  }
+  return treffer;
+}
+
+// GET /api/verkaufsscheine?q=&seite=
+router.get('/', async (req, res) => {
+  try {
+    const q = text(req.query.q, 100);
+    const filter = {};
+    if (q) {
+      const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [
+        { nummer: rx }, { 'kunde.name': rx }, { 'kunde.telefon': rx }, { 'kunde.plzOrt': rx },
+        { 'positionen.seriennummer': rx }, { 'positionen.artikelnummer': rx }, { 'positionen.bezeichnung': rx },
+      ];
+    }
+    const seite = Math.max(1, parseInt(req.query.seite) || 1);
+    const proSeite = 30;
+    const [eintraege, gesamt] = await Promise.all([
+      Verkaufsschein.find(filter).sort({ createdAt: -1 }).skip((seite - 1) * proSeite).limit(proSeite).lean(),
+      Verkaufsschein.countDocuments(filter),
+    ]);
+    res.json({ eintraege, gesamt, seite, seiten: Math.max(1, Math.ceil(gesamt / proSeite)) });
+  } catch (err) { res.status(500).json({ message: err.message }); }
+});
+
+// GET /api/verkaufsscheine/seriennummern?sn=a,b – schon vergebene Seriennummern
+router.get('/seriennummern', async (req, res) => {
+  try {
+    const sn = String(req.query.sn || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 200);
+    res.json(await belegteSerien(sn, req.query.ausser || null));
+  } catch (err) { res.status(500).json({ message: err.message }); }
+});
+
+router.get('/:id', async (req, res) => {
+  try {
+    const s = await Verkaufsschein.findById(req.params.id).lean();
+    if (!s) return res.status(404).json({ message: 'Verkaufsschein nicht gefunden' });
+    res.json(s);
+  } catch { res.status(404).json({ message: 'Verkaufsschein nicht gefunden' }); }
+});
+
+router.post('/', async (req, res) => {
+  try {
+    const { daten, fehler } = pruefe(req.body);
+    if (fehler) return res.status(400).json({ message: Object.values(fehler)[0], fehler });
+    const schein = await Verkaufsschein.create({
+      ...daten,
+      nummer: await Verkaufsschein.naechsteNummer(),
+      erstelltVon: req.user._id,
+      erstelltVonName: req.user.name,
+    });
+    const doppelt = await belegteSerien(daten.positionen.map(p => p.seriennummer), schein._id);
+    createAuditLog({
+      benutzer: req.user._id, benutzerName: req.user.name, aktion: 'verkaufsschein_erstellt', req,
+      details: { beschreibung: `Verkaufsschein ${schein.nummer} für ${daten.kunde.name} erstellt` },
+    });
+    res.status(201).json({ ...schein.toObject(), doppelt });
+  } catch (err) { res.status(500).json({ message: err.message }); }
+});
+
+router.put('/:id', async (req, res) => {
+  try {
+    const schein = await Verkaufsschein.findById(req.params.id);
+    if (!schein) return res.status(404).json({ message: 'Verkaufsschein nicht gefunden' });
+    if (!darfAendern(req.user, schein)) return res.status(403).json({ message: 'Nur der Ersteller oder ein Administrator kann den Verkaufsschein ändern' });
+    if (schein.storniert) return res.status(409).json({ message: 'Stornierte Verkaufsscheine können nicht geändert werden' });
+    const { daten, fehler } = pruefe(req.body);
+    if (fehler) return res.status(400).json({ message: Object.values(fehler)[0], fehler });
+    Object.assign(schein, daten);
+    await schein.save();
+    const doppelt = await belegteSerien(daten.positionen.map(p => p.seriennummer), schein._id);
+    createAuditLog({
+      benutzer: req.user._id, benutzerName: req.user.name, aktion: 'verkaufsschein_geaendert', req,
+      details: { beschreibung: `Verkaufsschein ${schein.nummer} geändert` },
+    });
+    res.json({ ...schein.toObject(), doppelt });
+  } catch (err) { res.status(500).json({ message: err.message }); }
+});
+
+// Stornieren statt löschen: der Zettel kann schon an der Kasse liegen
+router.post('/:id/storno', async (req, res) => {
+  try {
+    const schein = await Verkaufsschein.findById(req.params.id);
+    if (!schein) return res.status(404).json({ message: 'Verkaufsschein nicht gefunden' });
+    if (!darfAendern(req.user, schein)) return res.status(403).json({ message: 'Nur der Ersteller oder ein Administrator kann stornieren' });
+    schein.storniert = req.body?.rueckgaengig ? false : true;
+    await schein.save();
+    createAuditLog({
+      benutzer: req.user._id, benutzerName: req.user.name, aktion: 'verkaufsschein_storniert', req,
+      details: { beschreibung: `Verkaufsschein ${schein.nummer} ${schein.storniert ? 'storniert' : 'wiederhergestellt'}` },
+    });
+    res.json(schein);
+  } catch (err) { res.status(500).json({ message: err.message }); }
+});
+
+module.exports = router;

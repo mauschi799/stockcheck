@@ -78,3 +78,51 @@ export interface AuditLog {
   details?: { beschreibung?: string };
   timestamp: string;
 }
+
+// ── Verkaufsschein ───────────────────────────────────────────────────────────
+export type PositionArt = 'abholung' | 'lieferung' | 'mitgenommen';
+
+export interface VerkaufsPosition {
+  artikelnummer: string;
+  bezeichnung: string;
+  seriennummer: string | null;
+  lagerNr: string | null;
+  lagerName: string | null;
+  bemerkung: string | null;
+  menge: number;
+  einheit: string;
+  art: PositionArt;
+}
+
+export interface Kunde {
+  name: string;
+  zusatz: string;
+  strasse: string;
+  plzOrt: string;
+  telefon: string;
+}
+
+export interface Verkaufsschein {
+  _id: string;
+  nummer: string;
+  datum: string;
+  kunde: Kunde;
+  positionen: VerkaufsPosition[];
+  aufbau: boolean;
+  karton: boolean;
+  notiz: string;
+  storniert: boolean;
+  erstelltVon: string;
+  erstelltVonName: string;
+  createdAt: string;
+  updatedAt: string;
+  doppelt?: BelegteSerie[];
+}
+
+export interface BelegteSerie {
+  seriennummer: string;
+  nummer: string;
+  datum: string;
+  kunde: string;
+  id: string;
+}

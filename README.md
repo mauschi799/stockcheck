@@ -14,6 +14,9 @@ Stockcheck **liest nur** aus SelectLine und schreibt nie zurück.
   den verfügbaren Bestand mit Ampel.
 - **Seriennummern & Chargen**: je Lager die einzelnen Seriennummern/Chargen mit Bemerkung aus SelectLine,
   B-Ware/Beschädigungen hervorgehoben, filterbar.
+- **Verkaufsschein**: Auftragszettel für die Kasse (A4-Druck im Layout des Formulars „Grillverkauf“),
+  direkt aus Artikel oder Seriennummer, mit Zubehör, Pflichtadresse bei Lieferung, Storno.
+  Wird nur in Stockcheck gespeichert, nicht in SelectLine.
 - **Intelligente Suche**: verzeiht Tippfehler, vertauschte Buchstaben und ähnlich klingende Schreibweisen
   (Damerau-Levenshtein + Kölner Phonetik), versteht Umlaute und „11kg“ = „11 kg“. Zahlen werden nie
   unscharf verglichen.
@@ -125,6 +128,11 @@ GET    /api/stock/lager             bisher gesehene Lager (Admin)
 GET    /api/stock/test              SelectLine-Verbindungstest (Admin)
 GET    /api/stock/index             Stand des Artikelindex (Admin)
 POST   /api/stock/index/sync        Artikel jetzt abgleichen (Admin)
+GET    /api/verkaufsscheine         Liste (?q=, ?seite=)
+POST   /api/verkaufsscheine         Verkaufsschein anlegen
+PUT    /api/verkaufsscheine/:id     ändern (Ersteller/Admin)
+POST   /api/verkaufsscheine/:id/storno  stornieren/wiederherstellen
+GET    /api/verkaufsscheine/seriennummern?sn=  schon vergebene Seriennummern
 GET    /api/users ...               Benutzerverwaltung (Admin)
 GET    /api/version                 Version / Update-Prüfung
 ```

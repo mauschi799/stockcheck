@@ -1,0 +1,489 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ArrowLeft, Plus, Trash2, Printer, Search, AlertTriangle, CheckCircle2, Barcode, Ban, RotateCcw, PenLine, Truck,
+} from 'lucide-react';
+import { stockApi, verkaufsscheinApi } from '../api';
+import { ArtikelBestand, BelegteSerie, Kunde, PositionArt, Suchtreffer, Verkaufsschein, VerkaufsPosition } from '../types';
+import { PageHeader, Card, Spinner, Button, Input } from '../components/ui';
+import { useAuthStore } from '../store/authStore';
+import { cn, formatDate, ART_LABELS } from '../utils';
+
+const LEERER_KUNDE: Kunde = { name: '', zusatz: '', strasse: '', plzOrt: '', telefon: '' };
+const ARTEN: PositionArt[] = ['abholung', 'lieferung', 'mitgenommen'];
+
+// sl: Position stammt aus SelectLine (dann Bestand/Seriennummern laden)
+type Pos = Omit<VerkaufsPosition, 'art'> & { art: PositionArt | null; key: string; sl?: boolean };
+let keyZaehler = 0;
+const neueKey = () => `p${++keyZaehler}`;
+
+const ausArtikel = (a: { artikelnummer: string; bezeichnung: string; einheit?: string | null }): Pos => ({
+  key: neueKey(), sl: !!a.artikelnummer, artikelnummer: a.artikelnummer, bezeichnung: a.bezeichnung, einheit: a.einheit || 'Stk',
+  seriennummer: null, lagerNr: null, lagerName: null, bemerkung: null, menge: 1, art: null,
+});
+
+export default function VerkaufsscheinFormPage() {
+  const { id } = useParams();
+  const istNeu = !id;
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const user = useAuthStore(s => s.user);
+  const isAdmin = useAuthStore(s => s.hasRole('administrator'));
+
+  const [kunde, setKunde] = useState<Kunde>(LEERER_KUNDE);
+  const [positionen, setPositionen] = useState<Pos[]>([]);
+  const [aufbau, setAufbau] = useState(false);
+  const [karton, setKarton] = useState(false);
+  const [notiz, setNotiz] = useState('');
+  const [fehler, setFehler] = useState<Record<string, string>>({});
+  const [versucht, setVersucht] = useState(false);
+  const [gespeichert, setGespeichert] = useState(params.get('gespeichert') === '1');
+
+  // Bestehenden Verkaufsschein laden
+  const { data: schein, isLoading } = useQuery<Verkaufsschein>({
+    queryKey: ['verkaufsschein', id],
+    queryFn: () => verkaufsscheinApi.get(id!),
+    enabled: !istNeu,
+  });
+  useEffect(() => {
+    if (!schein) return;
+    setKunde({ ...LEERER_KUNDE, ...schein.kunde });
+    setPositionen(schein.positionen.map(p => ({ ...p, key: neueKey(), sl: !!p.artikelnummer })));
+    setAufbau(schein.aufbau); setKarton(schein.karton); setNotiz(schein.notiz || '');
+  }, [schein]);
+
+  // Vorbelegung aus der Artikelansicht: ?artikel=…&sn=…&lager=…
+  const vorbelegt = useRef(false);
+  useEffect(() => {
+    const nr = params.get('artikel');
+    if (!istNeu || !nr || vorbelegt.current) return;
+    vorbelegt.current = true;
+    const sn = params.get('sn');
+    const lager = params.get('lager');
+    qc.fetchQuery<ArtikelBestand>({ queryKey: ['stock-article', nr], queryFn: () => stockApi.article(nr) })
+      .then(d => {
+        const p = ausArtikel(d.artikel);
+        if (sn) {
+          const l = d.lager.find(x => x.positionen.some(q => q.seriennummer === sn) && (!lager || x.lagerNr === lager));
+          const q = l?.positionen.find(x => x.seriennummer === sn);
+          Object.assign(p, { seriennummer: sn, lagerNr: l?.lagerNr ?? lager, lagerName: l?.lagerName ?? null, bemerkung: q?.bemerkung ?? null });
+        }
+        setPositionen([p]);
+      })
+      .catch(() => setPositionen([{ ...ausArtikel({ artikelnummer: nr, bezeichnung: nr }), seriennummer: sn }]));
+  }, [istNeu, params, qc]);
+
+  const lieferung = positionen.some(p => p.art === 'lieferung');
+  const darfAendern = istNeu || isAdmin || schein?.erstelltVon === user?._id;
+  const gesperrt = !darfAendern || !!schein?.storniert;
+
+  // Clientseitige Prüfung (der Server prüft dasselbe noch einmal)
+  const pruefung = useMemo(() => {
+    const f: Record<string, string> = {};
+    if (!kunde.name.trim()) f.name = 'Vor- und Nachname angeben';
+    if (lieferung) {
+      if (!kunde.strasse.trim()) f.strasse = 'Für die Lieferung Pflicht';
+      if (!kunde.plzOrt.trim()) f.plzOrt = 'Für die Lieferung Pflicht';
+      if (!kunde.telefon.trim()) f.telefon = 'Für die Lieferung Pflicht';
+    }
+    if (!positionen.some(p => p.bezeichnung.trim() || p.artikelnummer.trim())) f.positionen = 'Mindestens einen Artikel hinzufügen';
+    positionen.forEach(p => { if (!p.art) f[`art-${p.key}`] = 'Bitte ankreuzen'; });
+    return f;
+  }, [kunde, positionen, lieferung]);
+  const zeigeFehler = { ...(versucht ? pruefung : {}), ...fehler };
+
+  // Seriennummern doppelt? (in diesem Formular oder auf anderen Verkaufsscheinen)
+  const serien = positionen.map(p => p.seriennummer).filter((s): s is string => !!s);
+  const { data: belegt = [] } = useQuery<BelegteSerie[]>({
+    queryKey: ['belegte-serien', serien.join(','), id],
+    queryFn: () => verkaufsscheinApi.belegteSerien(serien, id),
+    enabled: serien.length > 0,
+    staleTime: 10_000,
+  });
+  const doppeltImFormular = serien.filter((s, i) => serien.indexOf(s) !== i);
+
+  const speichern = useMutation({
+    mutationFn: () => {
+      const daten = {
+        kunde, aufbau, karton, notiz,
+        positionen: positionen.map(({ key, sl, ...p }) => p),
+      };
+      return istNeu ? verkaufsscheinApi.erstellen(daten) : verkaufsscheinApi.aendern(id!, daten);
+    },
+    onSuccess: (s: Verkaufsschein) => {
+      qc.invalidateQueries({ queryKey: ['verkaufsscheine'] });
+      qc.setQueryData(['verkaufsschein', s._id], s);
+      setFehler({});
+      if (istNeu) navigate(`/verkaufsscheine/${s._id}?gespeichert=1`, { replace: true });
+      else setGespeichert(true);
+      window.scrollTo({ top: 0 });
+      document.querySelector('main')?.scrollTo({ top: 0 });
+    },
+    onError: (err: any) => {
+      const d = err?.response?.data;
+      setFehler(d?.fehler || { allgemein: d?.message || 'Speichern fehlgeschlagen' });
+    },
+  });
+
+  const storno = useMutation({
+    mutationFn: (rueckgaengig: boolean) => verkaufsscheinApi.storno(id!, rueckgaengig),
+    onSuccess: (s: Verkaufsschein) => {
+      qc.setQueryData(['verkaufsschein', id], s);
+      qc.invalidateQueries({ queryKey: ['verkaufsscheine'] });
+    },
+  });
+
+  const absenden = () => {
+    setVersucht(true);
+    setGespeichert(false);
+    if (params.get('gespeichert')) setParams({}, { replace: true });
+    if (Object.keys(pruefung).length) return;
+    speichern.mutate();
+  };
+
+  const drucken = () => window.open(`/verkaufsscheine/${id}/druck`, '_blank');
+
+  const setzeKunde = (k: keyof Kunde) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setKunde(v => ({ ...v, [k]: e.target.value }));
+    setFehler(f => { const { [k]: _, ...rest } = f; return rest; });
+  };
+  const aendere = (key: string, teil: Partial<Pos>) => setPositionen(ps => ps.map(p => p.key === key ? { ...p, ...teil } : p));
+  const entferne = (key: string) => setPositionen(ps => ps.filter(p => p.key !== key));
+
+  if (!istNeu && isLoading) return <div className="flex justify-center py-24"><Spinner /></div>;
+
+  return (
+    <div>
+      <PageHeader
+        title={istNeu ? 'Neuer Verkaufsschein' : `Verkaufsschein ${schein?.nummer ?? ''}`}
+        subtitle={istNeu ? 'Auftragszettel für die Kasse' : schein ? `${formatDate(schein.datum)} · erstellt von ${schein.erstelltVonName}` : undefined}
+        actions={!istNeu && schein && (
+          <Button onClick={drucken} disabled={schein.storniert}><Printer className="w-4 h-4" />Drucken</Button>
+        )}
+      />
+      <div className="p-4 md:p-6 space-y-4 max-w-4xl">
+        <button onClick={() => navigate('/verkaufsscheine')} className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-800">
+          <ArrowLeft className="w-4 h-4" /> Alle Verkaufsscheine
+        </button>
+
+        {gespeichert && schein && !schein.storniert && (
+          <div className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-xl bg-green-50 border border-green-200 text-green-800 text-sm">
+            <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+            <span className="flex-1">Verkaufsschein <strong>{schein.nummer}</strong> gespeichert. Ausdrucken und dem Kunden für die Kasse mitgeben.</span>
+            <Button size="sm" onClick={drucken}><Printer className="w-4 h-4" />Jetzt drucken</Button>
+          </div>
+        )}
+        {schein?.storniert && (
+          <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+            <Ban className="w-5 h-5" /><span className="flex-1">Dieser Verkaufsschein ist storniert.</span>
+            {darfAendern && <Button size="sm" variant="outline" onClick={() => storno.mutate(true)} loading={storno.isPending}><RotateCcw className="w-4 h-4" />Wiederherstellen</Button>}
+          </div>
+        )}
+        {!darfAendern && (
+          <div className="px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 text-sm">
+            Nur {schein?.erstelltVonName} oder ein Administrator kann diesen Verkaufsschein ändern.
+          </div>
+        )}
+
+        <fieldset disabled={gesperrt} className="space-y-4">
+          {/* Kunde */}
+          <Card className="p-4 space-y-3">
+            <h2 className="font-semibold text-slate-800 text-sm">Kunde</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Feld label="Vor- und Nachname" pflicht fehler={zeigeFehler.name} className="sm:col-span-2">
+                <Input value={kunde.name} onChange={setzeKunde('name')} placeholder="z. B. Max Mustermann" autoComplete="off" />
+              </Feld>
+              <Feld label="Zusatz" hinweis="optional, z. B. Firma oder c/o" className="sm:col-span-2">
+                <Input value={kunde.zusatz} onChange={setzeKunde('zusatz')} autoComplete="off" />
+              </Feld>
+              <Feld label="Straße und Hausnummer" pflicht={lieferung} fehler={zeigeFehler.strasse}>
+                <Input value={kunde.strasse} onChange={setzeKunde('strasse')} autoComplete="off" />
+              </Feld>
+              <Feld label="PLZ und Ort" pflicht={lieferung} fehler={zeigeFehler.plzOrt}>
+                <Input value={kunde.plzOrt} onChange={setzeKunde('plzOrt')} placeholder="z. B. 54538 Bengel" autoComplete="off" />
+              </Feld>
+              <Feld label="Telefon" pflicht={lieferung} fehler={zeigeFehler.telefon}>
+                <Input value={kunde.telefon} onChange={setzeKunde('telefon')} type="tel" autoComplete="off" />
+              </Feld>
+            </div>
+            {lieferung && (
+              <p className="flex items-center gap-1.5 text-xs text-slate-500">
+                <Truck className="w-3.5 h-3.5" /> Mindestens ein Artikel wird geliefert: Adresse und Telefon sind Pflicht.
+              </p>
+            )}
+          </Card>
+
+          {/* Artikel */}
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-semibold text-slate-800 text-sm">Artikel</h2>
+              <span className="text-xs text-slate-400">{positionen.length} Position{positionen.length === 1 ? '' : 'en'}</span>
+            </div>
+
+            {positionen.map((p, i) => (
+              <PositionZeile
+                key={p.key}
+                nr={i + 1}
+                pos={p}
+                belegt={belegt.filter(b => b.seriennummer === p.seriennummer)}
+                doppeltImFormular={!!p.seriennummer && doppeltImFormular.includes(p.seriennummer)}
+                artFehler={zeigeFehler[`art-${p.key}`]}
+                onChange={teil => aendere(p.key, teil)}
+                onRemove={() => entferne(p.key)}
+                gesperrt={gesperrt}
+              />
+            ))}
+            {zeigeFehler.positionen && <p className="text-xs text-red-600">{zeigeFehler.positionen}</p>}
+            {zeigeFehler.art && <p className="text-xs text-red-600">{zeigeFehler.art}</p>}
+
+            {!gesperrt && (
+              <ArtikelHinzufuegen
+                onAdd={p => setPositionen(ps => [...ps, p])}
+                leer={positionen.length === 0}
+              />
+            )}
+          </Card>
+
+          {/* Sonstiges */}
+          <Card className="p-4 space-y-3">
+            <h2 className="font-semibold text-slate-800 text-sm">Sonstiges</h2>
+            <div className="flex flex-wrap gap-4">
+              <Haken label="Aufbau" checked={aufbau} onChange={setAufbau} />
+              <Haken label="Karton" checked={karton} onChange={setKarton} />
+            </div>
+            <Feld label="Notiz" hinweis="erscheint auf dem Ausdruck">
+              <textarea
+                value={notiz}
+                onChange={e => setNotiz(e.target.value)}
+                rows={2}
+                maxLength={1000}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-orange-400 disabled:bg-slate-50"
+              />
+            </Feld>
+          </Card>
+        </fieldset>
+
+        {zeigeFehler.allgemein && <p className="text-sm text-red-600">{zeigeFehler.allgemein}</p>}
+        {versucht && Object.keys(pruefung).length > 0 && (
+          <p className="text-sm text-red-600">Bitte die markierten Felder ausfüllen.</p>
+        )}
+
+        {!gesperrt && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="lg" onClick={absenden} loading={speichern.isPending}>
+              {istNeu ? <><Printer className="w-4 h-4" />Speichern</> : <><PenLine className="w-4 h-4" />Änderungen speichern</>}
+            </Button>
+            {!istNeu && (
+              <Button variant="outline" onClick={() => { if (confirm(`Verkaufsschein ${schein?.nummer} stornieren?`)) storno.mutate(false); }} loading={storno.isPending}>
+                <Ban className="w-4 h-4" />Stornieren
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Bausteine ────────────────────────────────────────────────────────────────
+
+function Feld({ label, pflicht, hinweis, fehler, className, children }: {
+  label: string; pflicht?: boolean; hinweis?: string; fehler?: string; className?: string; children: React.ReactNode;
+}) {
+  return (
+    <label className={cn('block', className)}>
+      <span className="block text-xs font-medium text-slate-600 mb-1">
+        {label}{pflicht && <span className="text-orange-600"> *</span>}
+        {hinweis && <span className="font-normal text-slate-400"> – {hinweis}</span>}
+      </span>
+      <div className={cn(fehler && '[&_input]:border-red-400 [&_input]:bg-red-50/40')}>{children}</div>
+      {fehler && <span className="block text-xs text-red-600 mt-1">{fehler}</span>}
+    </label>
+  );
+}
+
+function Haken({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} className="w-4 h-4 accent-orange-500" />
+      {label}
+    </label>
+  );
+}
+
+function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange, onRemove, gesperrt }: {
+  nr: number; pos: Pos; belegt: BelegteSerie[]; doppeltImFormular: boolean; artFehler?: string;
+  onChange: (teil: Partial<Pos>) => void; onRemove: () => void; gesperrt: boolean;
+}) {
+  // Bestand inkl. Seriennummern laden (nutzt denselben Cache wie die Artikelansicht)
+  const { data } = useQuery<ArtikelBestand>({
+    queryKey: ['stock-article', pos.artikelnummer],
+    queryFn: () => stockApi.article(pos.artikelnummer),
+    enabled: !!pos.sl && !!pos.artikelnummer,
+    retry: 0,
+    staleTime: 60_000,
+  });
+  const istSerie = data?.artikel.serienart === 'seriennummer' || !!pos.seriennummer;
+  const verfuegbareSerien = (data?.lager || []).flatMap(l =>
+    l.positionen.filter(p => p.seriennummer).map(p => ({ ...p, lagerNr: l.lagerNr, lagerName: l.lagerName })));
+  const [manuell, setManuell] = useState(false);
+  const snUnbekannt = !!pos.seriennummer && !!data && !verfuegbareSerien.some(s => s.seriennummer === pos.seriennummer);
+
+  const waehleSerie = (sn: string) => {
+    if (sn === '__manuell') { setManuell(true); return; }
+    const s = verfuegbareSerien.find(x => x.seriennummer === sn);
+    onChange(s
+      ? { seriennummer: s.seriennummer, lagerNr: s.lagerNr, lagerName: s.lagerName, bemerkung: s.bemerkung, menge: 1 }
+      : { seriennummer: null, lagerNr: null, lagerName: null, bemerkung: null });
+  };
+
+  return (
+    <div className="rounded-xl border border-slate-200 p-3 space-y-3">
+      <div className="flex items-start gap-3">
+        <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-500 text-xs font-semibold flex items-center justify-center flex-shrink-0 mt-1.5">{nr}</span>
+        <div className="flex-1 grid grid-cols-1 sm:grid-cols-[9rem_1fr_5rem] gap-2">
+          <Input value={pos.artikelnummer} onChange={e => onChange({ artikelnummer: e.target.value })} placeholder="Artikel-Nr." readOnly={pos.sl} className={cn('font-mono text-xs', pos.sl && 'bg-slate-50 text-slate-500')} />
+          <Input value={pos.bezeichnung} onChange={e => onChange({ bezeichnung: e.target.value })} placeholder="Bezeichnung" />
+          <div className="flex items-center gap-1">
+            <Input
+              type="number" min={1} step="any" value={pos.menge}
+              onChange={e => onChange({ menge: Number(e.target.value) || 1 })}
+              disabled={!!pos.seriennummer} className="text-right" aria-label="Menge"
+            />
+            <span className="text-xs text-slate-400">{pos.einheit}</span>
+          </div>
+        </div>
+        {!gesperrt && (
+          <button onClick={onRemove} className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 flex-shrink-0" title="Position entfernen">
+            <Trash2 className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {istSerie && (
+        <div className="ml-9 space-y-1.5">
+          <div className="flex items-center gap-2">
+            <Barcode className="w-4 h-4 text-slate-400 flex-shrink-0" />
+            {manuell || snUnbekannt || !data ? (
+              <Input
+                value={pos.seriennummer || ''}
+                onChange={e => onChange({ seriennummer: e.target.value || null })}
+                placeholder="Seriennummer"
+                className="font-mono text-xs"
+              />
+            ) : (
+              <select
+                value={pos.seriennummer || ''}
+                onChange={e => waehleSerie(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-400"
+              >
+                <option value="">Seriennummer wählen … ({verfuegbareSerien.length} verfügbar)</option>
+                {verfuegbareSerien.map(s => (
+                  <option key={`${s.lagerNr}-${s.seriennummer}`} value={s.seriennummer!}>
+                    {s.seriennummer} · {s.lagerName || `Lager ${s.lagerNr}`}{s.bemerkung ? ` · ${s.bemerkung}` : ''}
+                  </option>
+                ))}
+                <option value="__manuell">Andere Seriennummer eingeben …</option>
+              </select>
+            )}
+          </div>
+          {pos.seriennummer && (pos.lagerName || pos.bemerkung) && (
+            <p className="text-xs text-slate-500 ml-6">
+              {pos.lagerName || (pos.lagerNr && `Lager ${pos.lagerNr}`)}{pos.bemerkung && <> · <span className={cn(/b-?ware|besch[aä]digt|kratzer|defekt/i.test(pos.bemerkung) && 'text-amber-700 font-medium')}>{pos.bemerkung}</span></>}
+            </p>
+          )}
+          {snUnbekannt && (
+            <p className="text-xs text-amber-700 ml-6">Diese Seriennummer ist in SelectLine für Ihre Lager nicht (mehr) im Bestand.</p>
+          )}
+          {doppeltImFormular && <p className="text-xs text-red-600 ml-6">Diese Seriennummer steht mehrfach auf diesem Verkaufsschein.</p>}
+          {belegt.map(b => (
+            <p key={b.id} className="flex items-center gap-1 text-xs text-red-600 ml-6">
+              <AlertTriangle className="w-3.5 h-3.5" />
+              Steht bereits auf Verkaufsschein {b.nummer} ({b.kunde}, {formatDate(b.datum)})
+            </p>
+          ))}
+        </div>
+      )}
+
+      {/* Abholung / Lieferung / mitgenommen – wie "bitte ankreuzen" auf dem Formular */}
+      <div className="ml-9">
+        <div className={cn('inline-flex rounded-xl border p-0.5 bg-slate-50', artFehler ? 'border-red-400' : 'border-slate-200')}>
+          {ARTEN.map(a => (
+            <button
+              key={a}
+              type="button"
+              onClick={() => onChange({ art: a })}
+              className={cn(
+                'px-3 py-1.5 text-xs font-medium rounded-lg transition-colors',
+                pos.art === a ? 'bg-orange-500 text-white shadow-sm' : 'text-slate-600 hover:bg-white'
+              )}
+            >
+              {ART_LABELS[a]}
+            </button>
+          ))}
+        </div>
+        {artFehler && <span className="ml-2 text-xs text-red-600">{artFehler}</span>}
+      </div>
+    </div>
+  );
+}
+
+function ArtikelHinzufuegen({ onAdd, leer }: { onAdd: (p: Pos) => void; leer: boolean }) {
+  const [eingabe, setEingabe] = useState('');
+  const [q, setQ] = useState('');
+  useEffect(() => { const t = setTimeout(() => setQ(eingabe.trim()), 350); return () => clearTimeout(t); }, [eingabe]);
+
+  const { data, isFetching } = useQuery<{ treffer: Suchtreffer[]; unscharf?: boolean }>({
+    queryKey: ['stock-search', q],
+    queryFn: () => stockApi.search(q),
+    enabled: q.length >= 2,
+    staleTime: 30_000,
+  });
+
+  const hinzu = (t: Suchtreffer) => { onAdd(ausArtikel(t)); setEingabe(''); setQ(''); };
+
+  return (
+    <div className="space-y-2">
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+        <input
+          value={eingabe}
+          onChange={e => setEingabe(e.target.value)}
+          placeholder={leer ? 'Artikel suchen und hinzufügen …' : 'Weiteren Artikel hinzufügen, z. B. Grillzubehör …'}
+          className="w-full pl-9 pr-9 py-2.5 border border-dashed border-slate-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-400 focus:border-transparent"
+        />
+        {isFetching && <span className="absolute right-3 top-1/2 -translate-y-1/2"><Spinner className="w-4 h-4" /></span>}
+      </div>
+      {q.length >= 2 && data && (
+        <div className="rounded-xl border border-slate-200 divide-y divide-slate-100 max-h-72 overflow-y-auto">
+          {data.unscharf && data.treffer.length > 0 && (
+            <div className="px-3 py-1.5 text-[11px] text-amber-700 bg-amber-50">Ähnliche Artikel (möglicher Tippfehler)</div>
+          )}
+          {data.treffer.length === 0 && <div className="px-3 py-3 text-sm text-slate-400">Kein Artikel gefunden</div>}
+          {data.treffer.map(t => (
+            <button key={t.artikelnummer} type="button" onClick={() => hinzu(t)} className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-orange-50">
+              <Plus className="w-4 h-4 text-orange-500 flex-shrink-0" />
+              <span className="flex-1 min-w-0">
+                <span className="block text-sm text-slate-800 truncate">
+                  {t.bezeichnung}
+                  {t.serien && <span className="ml-2 text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">SN</span>}
+                </span>
+                <span className="block text-xs text-slate-400 font-mono">{t.artikelnummer}</span>
+              </span>
+              <span className="text-xs text-slate-500 tabular-nums whitespace-nowrap">{t.verfuegbar ?? '–'} {t.einheit}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => onAdd(ausArtikel({ artikelnummer: '', bezeichnung: '' }))}
+        className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-orange-600"
+      >
+        <Plus className="w-3.5 h-3.5" /> Freie Position (ohne SelectLine-Artikel)
+      </button>
+    </div>
+  );
+}

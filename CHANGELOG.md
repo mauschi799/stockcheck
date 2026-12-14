@@ -5,6 +5,18 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.3.0] - 2026-12-14
+
+### Neu
+- Verkaufsschein: neuer Menüpunkt „Verkaufsschein“, um einen Auftragszettel für die Kasse zu schreiben und auszudrucken. Der Ausdruck ist aufgebaut wie das bisherige Formular „Grillverkauf“ (Adresse, Telefon, Artikel, bitte ankreuzen: Abholung / Lieferung / mitgenommen / bezahlt, im Haus, Kunde informiert, Abgeholt/Geliefert, Aufbau, Karton)
+- Direkt aus der Bestandsansicht: Knopf „Verkaufsschein“ am Artikel und „Verkaufen“ an jeder einzelnen Seriennummer – Artikel, Seriennummer, Lager und Bemerkung sind dann schon eingetragen
+- Weitere Artikel (z. B. Grillzubehör) per Suche hinzufügen, auch mit Tippfehlern, oder als freie Position ohne SelectLine-Artikel; mit Menge
+- Bei Seriennummern-Artikeln Auswahl aus den Seriennummern, die gerade im Bestand sind
+- Warnung, wenn eine Seriennummer schon auf einem anderen Verkaufsschein steht
+- Pflichtfelder: Vor- und Nachname immer; Straße, PLZ/Ort und Telefon nur, wenn ein Artikel geliefert wird. Je Artikel muss Abholung, Lieferung oder mitgenommen gewählt werden
+- Liste aller Verkaufsscheine mit Suche nach Nummer, Kunde, Telefon, Seriennummer oder Artikel; fortlaufende Nummern je Jahr (z. B. 2026-0001)
+- Verkaufsscheine können geändert und storniert werden (vom Ersteller oder einem Administrator); alles steht im Audit-Log
+
 ## [1.2.0] - 2026-12-14
 
 ### Neu

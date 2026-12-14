@@ -9,6 +9,7 @@ const auditSchema = new mongoose.Schema({
     enum: [
       'login', 'logout',
       'benutzer_erstellt', 'benutzer_geaendert', 'benutzer_geloescht',
+      'verkaufsschein_erstellt', 'verkaufsschein_geaendert', 'verkaufsschein_storniert',
       'system_update',
     ]
   },

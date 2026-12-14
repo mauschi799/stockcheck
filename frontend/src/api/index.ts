@@ -86,3 +86,14 @@ export const brandApi = {
   uploadFavicon: (data: string) =>
     api.post('/brand/upload-favicon', { data }).then(r => r.data),
 };
+
+// Verkaufsscheine
+export const verkaufsscheinApi = {
+  liste: (q = '', seite = 1) => api.get('/verkaufsscheine', { params: { q: q || undefined, seite } }).then(r => r.data),
+  get: (id: string) => api.get(`/verkaufsscheine/${id}`).then(r => r.data),
+  erstellen: (daten: any) => api.post('/verkaufsscheine', daten).then(r => r.data),
+  aendern: (id: string, daten: any) => api.put(`/verkaufsscheine/${id}`, daten).then(r => r.data),
+  storno: (id: string, rueckgaengig = false) => api.post(`/verkaufsscheine/${id}/storno`, { rueckgaengig }).then(r => r.data),
+  belegteSerien: (sn: string[], ausser?: string) =>
+    api.get('/verkaufsscheine/seriennummern', { params: { sn: sn.join(','), ausser } }).then(r => r.data),
+};

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { PackageSearch, Search, Star, Users, ScrollText, Settings, LogOut, Paintbrush, Terminal, Menu, X, ChevronDown, Info, Database } from 'lucide-react';
+import { PackageSearch, Search, Star, Users, ScrollText, Settings, LogOut, Paintbrush, Terminal, Menu, X, ChevronDown, Info, Database, ClipboardList } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { useBrandStore } from '../../store/brandStore';
 import { authApi } from '../../api';
@@ -37,6 +37,12 @@ export default function Layout() {
       items: [
         { to: '/bestand', label: 'Bestandsabfrage', icon: Search },
         { to: '/merkliste', label: 'Merkliste', icon: Star },
+      ]
+    },
+    {
+      label: 'Verkauf',
+      items: [
+        { to: '/verkaufsscheine', label: 'Verkaufsschein', icon: ClipboardList },
       ]
     },
     isAdmin && {
@@ -131,7 +137,7 @@ export default function Layout() {
                 {(!group.collapsible || open) && (
                   <div className="space-y-0.5">
                     {group.items.map(({ to, label, icon: Icon }) => (
-                      <NavLink key={to} to={to} end={to !== '/bestand'} className={({ isActive }) =>
+                      <NavLink key={to} to={to} end={to !== '/bestand' && to !== '/verkaufsscheine'} className={({ isActive }) =>
                         cn('flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all',
                           isActive ? 'text-white' : 'hover:text-white')
                       } style={({ isActive }) => ({

@@ -13,6 +13,7 @@ const stockRoutes   = require('./routes/stock');
 const brandRoutes   = require('./routes/brand');
 const debugRoutes   = require('./routes/debug');
 const versionRoutes = require('./routes/version');
+const verkaufsscheinRoutes = require('./routes/verkaufsscheine');
 const artikelIndex  = require('./services/artikelIndex');
 
 const app = express();
@@ -34,6 +35,7 @@ app.use('/api/stock',   stockRoutes);
 app.use('/api/brand',   brandRoutes);
 app.use('/api/debug',   debugRoutes);
 app.use('/api/version', versionRoutes);
+app.use('/api/verkaufsscheine', verkaufsscheinRoutes);
 
 app.get('/api/health', (_, res) => res.json({ status: 'ok', timestamp: new Date().toISOString(), commit: process.env.GIT_COMMIT || null }));
 app.use((req, res) => res.status(404).json({ message: 'Route nicht gefunden' }));

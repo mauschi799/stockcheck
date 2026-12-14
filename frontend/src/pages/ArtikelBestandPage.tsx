@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, RefreshCw, Star, AlertTriangle, Info, Code, Warehouse, Search, Barcode, Tag, MapPin } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Star, AlertTriangle, Info, Code, Warehouse, Search, Barcode, Tag, MapPin, ClipboardList } from 'lucide-react';
 import { stockApi } from '../api';
 import { ArtikelBestand, Favorit, BestandPosition } from '../types';
 import { PageHeader, Card, Spinner, Button, AmpelBadge, EmptyState } from '../components/ui';
@@ -44,6 +44,14 @@ export default function ArtikelBestandPage() {
     await qc.fetchQuery({ queryKey: ['stock-article', nr], queryFn: () => stockApi.article(nr, true), staleTime: 0 });
   };
 
+  // Verkaufsschein starten – bei Seriennummern direkt mit der gewählten Seriennummer
+  const verkauf = (sn?: string | null, lagerNr?: string) => {
+    const p = new URLSearchParams({ artikel: nr });
+    if (sn) p.set('sn', sn);
+    if (sn && lagerNr) p.set('lager', lagerNr);
+    navigate(`/verkaufsscheine/neu?${p}`);
+  };
+
   const fehler = (error as any)?.response?.data?.message || (error ? 'Bestand konnte nicht abgerufen werden' : null);
   const einheit = data?.artikel.einheit || '';
   const hatReserviert = data?.lager.some(l => (l.reserviert ?? 0) !== 0);
@@ -79,6 +87,12 @@ export default function ArtikelBestandPage() {
               >
                 <Star className={cn('w-4 h-4', istFavorit && 'fill-amber-400 text-amber-400')} />
                 <span className="hidden sm:inline">{istFavorit ? 'Gemerkt' : 'Merken'}</span>
+              </Button>
+            )}
+            {data && (
+              <Button variant="outline" size="sm" onClick={() => verkauf()} title="Verkaufsschein für diesen Artikel schreiben">
+                <ClipboardList className="w-4 h-4" />
+                <span className="hidden sm:inline">Verkaufsschein</span>
               </Button>
             )}
             <Button size="sm" onClick={aktualisieren} loading={isFetching}>
@@ -191,7 +205,7 @@ export default function ArtikelBestandPage() {
                         {l.positionen.length > 0 && (
                           <tr>
                             <td colSpan={spalten} className="px-4 pb-3 pt-0">
-                              <Positionen positionen={l.positionen} einheit={einheit} filterAktiv={!!snFilter.trim()} />
+                              <Positionen positionen={l.positionen} einheit={einheit} filterAktiv={!!snFilter.trim()} onVerkauf={sn => verkauf(sn, l.lagerNr)} />
                             </td>
                           </tr>
                         )}
@@ -250,7 +264,9 @@ function Kennzahl({ label, wert, einheit, hervorheben }: { label: string; wert: 
 const HINWEIS = /b-?ware|besch[aä]digt|defekt|kratzer|delle|mangel|reklam|ausstellung|vorf[uü]hr|reserviert f|gebraucht|retoure/i;
 const MAX_ZEILEN = 8;
 
-function Positionen({ positionen, einheit, filterAktiv }: { positionen: BestandPosition[]; einheit: string; filterAktiv: boolean }) {
+function Positionen({ positionen, einheit, filterAktiv, onVerkauf }: {
+  positionen: BestandPosition[]; einheit: string; filterAktiv: boolean; onVerkauf: (sn: string) => void;
+}) {
   const [alle, setAlle] = useState(false);
   const zeigen = alle || filterAktiv ? positionen : positionen.slice(0, MAX_ZEILEN);
   return (
@@ -279,6 +295,16 @@ function Positionen({ positionen, einheit, filterAktiv }: { positionen: BestandP
             )}
             {(p.gepackt ?? 0) > 0 && (
               <span className="text-[11px] px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 border border-violet-200">gepackt</span>
+            )}
+            {p.seriennummer && (
+              <button
+                onClick={() => onVerkauf(p.seriennummer!)}
+                className={cn('flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-orange-600 hover:bg-orange-50 border border-orange-200',
+                  p.bestand === 1 && 'ml-auto')}
+                title="Verkaufsschein mit dieser Seriennummer schreiben"
+              >
+                <ClipboardList className="w-3.5 h-3.5" /> Verkaufen
+              </button>
             )}
           </div>
         );

@@ -13,6 +13,9 @@ import ApplicationPage from './pages/ApplicationPage';
 import WhitelabelPage from './pages/WhitelabelPage';
 import ApiTesterPage from './pages/ApiTesterPage';
 import SelectLinePage from './pages/SelectLinePage';
+import VerkaufsscheinListePage from './pages/VerkaufsscheinListePage';
+import VerkaufsscheinFormPage from './pages/VerkaufsscheinFormPage';
+import VerkaufsscheinDruckPage from './pages/VerkaufsscheinDruckPage';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore(s => s.isAuthenticated);
@@ -36,6 +39,9 @@ export default function App() {
           <Route path="bestand" element={<BestandSuchePage />} />
           <Route path="bestand/:nr" element={<ArtikelBestandPage />} />
           <Route path="merkliste" element={<MerklistePage />} />
+          <Route path="verkaufsscheine" element={<VerkaufsscheinListePage />} />
+          <Route path="verkaufsscheine/neu" element={<VerkaufsscheinFormPage key="neu" />} />
+          <Route path="verkaufsscheine/:id" element={<VerkaufsscheinFormPage />} />
           {features?.showAuditLog !== false && <Route path="audit" element={<AdminRoute><AuditPage /></AdminRoute>} />}
           <Route path="selectline" element={<AdminRoute><SelectLinePage /></AdminRoute>} />
           <Route path="api-tester" element={<AdminRoute><ApiTesterPage /></AdminRoute>} />
@@ -44,6 +50,8 @@ export default function App() {
           <Route path="whitelabel" element={<AdminRoute><WhitelabelPage /></AdminRoute>} />
           <Route path="einstellungen" element={<SettingsPage />} />
         </Route>
+        {/* Druckansicht ohne Seitenleiste */}
+        <Route path="/verkaufsscheine/:id/druck" element={<PrivateRoute><VerkaufsscheinDruckPage /></PrivateRoute>} />
         <Route path="*" element={<Navigate to="/bestand" replace />} />
       </Routes>
     </BrowserRouter>

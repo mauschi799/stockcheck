@@ -45,5 +45,14 @@ export const AKTION_LABELS: Record<string, string> = {
   benutzer_erstellt: 'Benutzer erstellt',
   benutzer_geaendert: 'Benutzer geändert',
   benutzer_geloescht: 'Benutzer gelöscht',
+  verkaufsschein_erstellt: 'Verkaufsschein erstellt',
+  verkaufsschein_geaendert: 'Verkaufsschein geändert',
+  verkaufsschein_storniert: 'Verkaufsschein storniert',
   system_update: 'System-Update gestartet',
+};
+
+export const ART_LABELS: Record<string, string> = {
+  abholung: 'Abholung',
+  lieferung: 'Lieferung',
+  mitgenommen: 'mitgenommen',
 };

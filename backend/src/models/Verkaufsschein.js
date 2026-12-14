@@ -1,0 +1,51 @@
+const mongoose = require('mongoose');
+
+// Fortlaufende Nummern je Jahr (atomar über findOneAndUpdate)
+const zaehlerSchema = new mongoose.Schema({ _id: String, wert: { type: Number, default: 0 } });
+const Zaehler = mongoose.models.Zaehler || mongoose.model('Zaehler', zaehlerSchema);
+
+const ARTEN = ['abholung', 'lieferung', 'mitgenommen'];
+
+const positionSchema = new mongoose.Schema({
+  artikelnummer: { type: String, trim: true, default: '' },
+  bezeichnung:   { type: String, trim: true, required: true },
+  seriennummer:  { type: String, trim: true, default: null },
+  lagerNr:       { type: String, default: null },
+  lagerName:     { type: String, default: null },
+  bemerkung:     { type: String, trim: true, default: null },  // z. B. Bemerkung der Seriennummer (B-Ware)
+  menge:         { type: Number, default: 1, min: 0.001 },
+  einheit:       { type: String, default: 'Stk' },
+  art:           { type: String, enum: ARTEN, required: true },
+}, { _id: false });
+
+const verkaufsscheinSchema = new mongoose.Schema({
+  nummer: { type: String, unique: true, index: true },
+  datum:  { type: Date, default: Date.now },
+  kunde: {
+    name:    { type: String, trim: true, required: true },
+    zusatz:  { type: String, trim: true, default: '' },
+    strasse: { type: String, trim: true, default: '' },
+    plzOrt:  { type: String, trim: true, default: '' },
+    telefon: { type: String, trim: true, default: '' },
+  },
+  positionen: { type: [positionSchema], validate: [v => v.length > 0, 'Mindestens eine Position angeben'] },
+  aufbau:     { type: Boolean, default: false },
+  karton:     { type: Boolean, default: false },
+  notiz:      { type: String, trim: true, default: '' },
+  storniert:  { type: Boolean, default: false },
+  erstelltVon: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  erstelltVonName: String,
+}, { timestamps: true });
+
+verkaufsscheinSchema.index({ 'positionen.seriennummer': 1 });
+verkaufsscheinSchema.index({ createdAt: -1 });
+
+verkaufsscheinSchema.statics.naechsteNummer = async function (datum = new Date()) {
+  const jahr = datum.getFullYear();
+  const z = await Zaehler.findOneAndUpdate({ _id: `verkaufsschein-${jahr}` }, { $inc: { wert: 1 } }, { upsert: true, new: true });
+  return `${jahr}-${String(z.wert).padStart(4, '0')}`;
+};
+
+verkaufsscheinSchema.statics.ARTEN = ARTEN;
+
+module.exports = mongoose.model('Verkaufsschein', verkaufsscheinSchema);
