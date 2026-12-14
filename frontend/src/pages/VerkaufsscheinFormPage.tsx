@@ -2,10 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowLeft, Plus, Trash2, Printer, Search, AlertTriangle, CheckCircle2, Barcode, Ban, RotateCcw, PenLine, Truck,
+  ArrowLeft, Plus, Trash2, Printer, Search, AlertTriangle, CheckCircle2, Barcode, Ban, RotateCcw, PenLine, Truck, Wrench, MapPin,
 } from 'lucide-react';
 import { stockApi, verkaufsscheinApi } from '../api';
-import { ArtikelBestand, BelegteSerie, Kunde, PositionArt, Suchtreffer, Verkaufsschein, VerkaufsPosition } from '../types';
+import {
+  ArtikelBestand, BelegteSerie, Kunde, LieferungWeiter, LieferzoneArtikel, LieferzoneErgebnis, PositionArt, Suchtreffer, Verkaufsschein,
+  VerkaufsKonfig, VerkaufsPosition,
+} from '../types';
 import { PageHeader, Card, Spinner, Button, Input } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
 import { cn, formatDate, formatEuro, parseEuro, ART_LABELS } from '../utils';
@@ -14,15 +17,38 @@ const LEERER_KUNDE: Kunde = { name: '', zusatz: '', strasse: '', plzOrt: '', tel
 const ARTEN: PositionArt[] = ['abholung', 'lieferung', 'mitgenommen'];
 
 // sl: Position stammt aus SelectLine (dann Bestand/Seriennummern laden)
-type Pos = Omit<VerkaufsPosition, 'art'> & { art: PositionArt | null; key: string; sl?: boolean };
+type Pos = Omit<VerkaufsPosition, 'typ'> & { typ: NonNullable<VerkaufsPosition['typ']>; key: string; sl?: boolean };
 let keyZaehler = 0;
 const neueKey = () => `p${++keyZaehler}`;
 
 const ausArtikel = (a: { artikelnummer: string; bezeichnung: string; einheit?: string | null; preis?: number | null }): Pos => ({
   key: neueKey(), sl: !!a.artikelnummer, artikelnummer: a.artikelnummer, bezeichnung: a.bezeichnung, einheit: a.einheit || 'Stk',
-  seriennummer: null, lagerNr: null, lagerName: null, bemerkung: null, menge: 1, art: null,
+  seriennummer: null, lagerNr: null, lagerName: null, bemerkung: null, menge: 1, typ: 'artikel', art: null,
   einzelpreis: a.preis ?? null, preisSelectLine: a.preis ?? null,
 });
+
+// Lieferposition aus einer Lieferzone (Artikel 108110 / 108130 / 108150)
+const lieferPos = (z: LieferzoneArtikel, key = neueKey()): Pos => ({
+  key, sl: false, typ: 'lieferung', artikelnummer: z.artikelnummer, bezeichnung: z.bezeichnung, einheit: 'Stk',
+  seriennummer: null, lagerNr: null, lagerName: null, bemerkung: null, menge: 1, art: null,
+  einzelpreis: z.preis, preisSelectLine: z.preis,
+});
+// Lieferung über die letzte Zone hinaus (108199): ohne Preis, den legt der Verkäufer fest
+const lieferPosWeiter = (w: LieferungWeiter | null | undefined, key = neueKey()): Pos => ({
+  key, sl: false, typ: 'lieferung', artikelnummer: w?.artikelnummer || '', bezeichnung: w?.bezeichnung || 'Lieferung', einheit: 'Stk',
+  seriennummer: null, lagerNr: null, lagerName: null, bemerkung: null, menge: 1, art: null,
+  einzelpreis: null, preisSelectLine: null,
+});
+const aufbauPos = (k: VerkaufsKonfig): Pos => ({
+  key: neueKey(), sl: false, typ: 'aufbau', artikelnummer: k.aufbauArtikelnummer, bezeichnung: k.aufbauBezeichnung, einheit: 'Stk',
+  seriennummer: null, lagerNr: null, lagerName: null, bemerkung: null, menge: 1, art: null,
+  einzelpreis: k.aufbauPreis, preisSelectLine: k.aufbauPreis,
+});
+
+// Ware zuerst, dann Aufbau, dann Lieferung
+const RANG = { artikel: 0, aufbau: 1, lieferung: 2 } as const;
+const ordne = (ps: Pos[]) => ps.map((p, i) => [p, i] as const).sort((a, b) => RANG[a[0].typ] - RANG[b[0].typ] || a[1] - b[1]).map(x => x[0]);
+const formatKm = (km: number) => km.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 
 export default function VerkaufsscheinFormPage() {
   const { id } = useParams();
@@ -38,6 +64,11 @@ export default function VerkaufsscheinFormPage() {
   const [aufbau, setAufbau] = useState(false);
   const [karton, setKarton] = useState(false);
   const [notiz, setNotiz] = useState('');
+  const [entfernungKm, setEntfernungKm] = useState<number | null>(null);
+  // Verkäufer hat die Lieferposition entfernt: nicht wieder automatisch einfügen
+  const [lieferEntfernt, setLieferEntfernt] = useState(false);
+  // PLZ/Ort, für den die Lieferzone zuletzt übernommen wurde
+  const zoneFuer = useRef<string | null>(null);
   const [fehler, setFehler] = useState<Record<string, string>>({});
   const [versucht, setVersucht] = useState(false);
   const [gespeichert, setGespeichert] = useState(params.get('gespeichert') === '1');
@@ -51,8 +82,17 @@ export default function VerkaufsscheinFormPage() {
   useEffect(() => {
     if (!schein) return;
     setKunde({ ...LEERER_KUNDE, ...schein.kunde });
-    setPositionen(schein.positionen.map(p => ({ ...p, key: neueKey(), sl: !!p.artikelnummer })));
+    const ps: Pos[] = schein.positionen.map(p => {
+      const typ = p.typ || 'artikel';
+      return { ...p, typ, key: neueKey(), sl: typ === 'artikel' && !!p.artikelnummer };
+    });
+    setPositionen(ps);
     setAufbau(schein.aufbau); setKarton(schein.karton); setNotiz(schein.notiz || '');
+    setEntfernungKm(schein.entfernungKm ?? null);
+    // Gespeicherte Lieferposition nicht beim Öffnen überschreiben; ältere Scheine ohne Lieferposition nicht ergänzen
+    const hatLieferpos = ps.some(p => p.typ === 'lieferung');
+    zoneFuer.current = hatLieferpos ? schein.kunde.plzOrt.trim() : null;
+    setLieferEntfernt(!hatLieferpos);
   }, [schein]);
 
   // Vorbelegung aus der Artikelansicht: ?artikel=…&sn=…&lager=…
@@ -76,11 +116,82 @@ export default function VerkaufsscheinFormPage() {
       .catch(() => setPositionen([{ ...ausArtikel({ artikelnummer: nr, bezeichnung: nr }), seriennummer: sn }]));
   }, [istNeu, params, qc]);
 
-  const lieferung = positionen.some(p => p.art === 'lieferung');
+  const { data: konfig } = useQuery<VerkaufsKonfig>({
+    queryKey: ['verkaufsschein-konfig'],
+    queryFn: verkaufsscheinApi.konfig,
+    staleTime: 5 * 60_000,
+  });
+
+  const wareGeliefert = positionen.some(p => p.typ === 'artikel' && p.art === 'lieferung');
+  const lieferPosition = positionen.find(p => p.typ === 'lieferung');
+  const lieferung = wareGeliefert || !!lieferPosition;
   const gesamt = positionen.reduce((s, p) => s + (p.einzelpreis ?? 0) * p.menge, 0);
   const ohnePreis = positionen.filter(p => p.einzelpreis === null).length;
   const darfAendern = istNeu || isAdmin || schein?.erstelltVon === user?._id;
   const gesperrt = !darfAendern || !!schein?.storniert;
+
+  // ── Lieferung: Entfernung zum Kundenort → passende Lieferposition ──
+  const [plzOrtVerzoegert, setPlzOrtVerzoegert] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setPlzOrtVerzoegert(kunde.plzOrt.trim()), 600);
+    return () => clearTimeout(t);
+  }, [kunde.plzOrt]);
+  const ortVollstaendig = /\d{5}/.test(plzOrtVerzoegert) || plzOrtVerzoegert.length >= 3;
+  const zoneAbfrage = useQuery<LieferzoneErgebnis>({
+    queryKey: ['lieferzone', plzOrtVerzoegert],
+    queryFn: () => verkaufsscheinApi.lieferzone(plzOrtVerzoegert),
+    enabled: wareGeliefert && ortVollstaendig && !gesperrt,
+    staleTime: 60 * 60_000,
+    retry: 0,
+  });
+  const ergebnis = zoneAbfrage.data;
+
+  // Keine Ware mehr zur Lieferung: Lieferposition wieder entfernen
+  // (nur wenn wirklich eine da ist – beim Laden eines Scheins sind die Positionen kurz leer)
+  const hatLieferpos = !!lieferPosition;
+  useEffect(() => {
+    if (gesperrt || wareGeliefert || !hatLieferpos) return;
+    setPositionen(ps => ps.filter(p => p.typ !== 'lieferung'));
+    setLieferEntfernt(false);
+    zoneFuer.current = null;
+  }, [wareGeliefert, hatLieferpos, gesperrt]);
+
+  // Neue Entfernung: Lieferposition einfügen bzw. an die Zone anpassen
+  useEffect(() => {
+    if (gesperrt || !wareGeliefert || !ergebnis || zoneAbfrage.isFetching) return;
+    if (!ergebnis.gefunden || ergebnis.km == null) return;
+    const km = ergebnis.km;
+    setEntfernungKm(km);
+    if (zoneFuer.current === plzOrtVerzoegert) return;
+    setPositionen(ps => {
+      const alt = ps.find(p => p.typ === 'lieferung');
+      if (!alt && lieferEntfernt) return ps;
+      const neu = ergebnis.zone ? lieferPos(ergebnis.zone, alt?.key) : lieferPosWeiter(ergebnis.weiter ?? konfig?.weiter, alt?.key);
+      return alt ? ps.map(p => (p.key === alt.key ? neu : p)) : [...ps, neu];
+    });
+    zoneFuer.current = plzOrtVerzoegert;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ergebnis, zoneAbfrage.isFetching, plzOrtVerzoegert, wareGeliefert, gesperrt, lieferEntfernt]);
+
+  // Lieferzone von Hand wählen (z. B. wenn der Ort nicht gefunden wurde)
+  const waehleZone = (z: LieferzoneArtikel | 'weiter') => {
+    setLieferEntfernt(false);
+    zoneFuer.current = plzOrtVerzoegert;
+    const baue = (key?: string) => (z === 'weiter' ? lieferPosWeiter(konfig?.weiter, key) : lieferPos(z, key));
+    setPositionen(ps => {
+      const alt = ps.find(p => p.typ === 'lieferung');
+      return alt ? ps.map(p => (p.key === alt.key ? baue(alt.key) : p)) : [...ps, baue()];
+    });
+  };
+
+  // Aufbau: Haken setzt/entfernt die Pauschale als eigene Position
+  const setzeAufbau = (an: boolean) => {
+    setAufbau(an);
+    setPositionen(ps => {
+      const ohne = ps.filter(p => p.typ !== 'aufbau');
+      return an && konfig ? [...ohne, aufbauPos(konfig)] : ohne;
+    });
+  };
 
   // Clientseitige Prüfung (der Server prüft dasselbe noch einmal)
   const pruefung = useMemo(() => {
@@ -92,7 +203,10 @@ export default function VerkaufsscheinFormPage() {
       if (!kunde.telefon.trim()) f.telefon = 'Für die Lieferung Pflicht';
     }
     if (!positionen.some(p => p.bezeichnung.trim() || p.artikelnummer.trim())) f.positionen = 'Mindestens einen Artikel hinzufügen';
-    positionen.forEach(p => { if (!p.art) f[`art-${p.key}`] = 'Bitte ankreuzen'; });
+    positionen.forEach(p => {
+      if (p.typ === 'artikel' && !p.art) f[`art-${p.key}`] = 'Bitte ankreuzen';
+      if (p.typ === 'lieferung' && p.einzelpreis === null) f.lieferpreis = 'Bitte einen Lieferpreis eintragen';
+    });
     return f;
   }, [kunde, positionen, lieferung]);
   const zeigeFehler = { ...(versucht ? pruefung : {}), ...fehler };
@@ -111,7 +225,8 @@ export default function VerkaufsscheinFormPage() {
     mutationFn: () => {
       const daten = {
         kunde, aufbau, karton, notiz,
-        positionen: positionen.map(({ key, sl, ...p }) => p),
+        entfernungKm: lieferung ? entfernungKm : null,
+        positionen: ordne(positionen).map(({ key, sl, ...p }) => p),
       };
       return istNeu ? verkaufsscheinApi.erstellen(daten) : verkaufsscheinApi.aendern(id!, daten);
     },
@@ -153,7 +268,13 @@ export default function VerkaufsscheinFormPage() {
     setFehler(f => { const { [k]: _, ...rest } = f; return rest; });
   };
   const aendere = (key: string, teil: Partial<Pos>) => setPositionen(ps => ps.map(p => p.key === key ? { ...p, ...teil } : p));
-  const entferne = (key: string) => setPositionen(ps => ps.filter(p => p.key !== key));
+  const entferne = (key: string) => {
+    const p = positionen.find(x => x.key === key);
+    if (p?.typ === 'aufbau') setAufbau(false);
+    if (p?.typ === 'lieferung') setLieferEntfernt(true);
+    setPositionen(ps => ps.filter(x => x.key !== key));
+  };
+  const sortiert = ordne(positionen);
 
   if (!istNeu && isLoading) return <div className="flex justify-center py-24"><Spinner /></div>;
 
@@ -225,7 +346,7 @@ export default function VerkaufsscheinFormPage() {
               <span className="text-xs text-slate-400">{positionen.length} Position{positionen.length === 1 ? '' : 'en'}</span>
             </div>
 
-            {positionen.map((p, i) => (
+            {sortiert.map((p, i) => (
               <PositionZeile
                 key={p.key}
                 nr={i + 1}
@@ -244,12 +365,29 @@ export default function VerkaufsscheinFormPage() {
                 <span className="text-lg font-bold text-slate-900 tabular-nums">{formatEuro(gesamt)}</span>
               </div>
             )}
+            {wareGeliefert && !gesperrt && (
+              <LieferHinweis
+                plzOrt={kunde.plzOrt.trim()}
+                laedt={zoneAbfrage.isFetching || (kunde.plzOrt.trim() !== plzOrtVerzoegert && kunde.plzOrt.trim().length > 0)}
+                ergebnis={ergebnis}
+                fehler={zoneAbfrage.isError}
+                konfig={konfig}
+                aktiv={lieferPosition?.artikelnummer}
+                ohnePreis={!!lieferPosition && lieferPosition.einzelpreis === null}
+                hatPosition={!!lieferPosition}
+                onZone={waehleZone}
+              />
+            )}
             {zeigeFehler.positionen && <p className="text-xs text-red-600">{zeigeFehler.positionen}</p>}
             {zeigeFehler.art && <p className="text-xs text-red-600">{zeigeFehler.art}</p>}
+            {zeigeFehler.lieferpreis && <p className="text-xs text-red-600">{zeigeFehler.lieferpreis}</p>}
 
             {!gesperrt && (
               <ArtikelHinzufuegen
                 onAdd={p => setPositionen(ps => [...ps, p])}
+                aufbau={aufbau}
+                aufbauPreis={konfig?.aufbauPreis}
+                onAufbau={() => setzeAufbau(true)}
                 leer={positionen.length === 0}
               />
             )}
@@ -259,7 +397,11 @@ export default function VerkaufsscheinFormPage() {
           <Card className="p-4 space-y-3">
             <h2 className="font-semibold text-slate-800 text-sm">Sonstiges</h2>
             <div className="flex flex-wrap gap-4">
-              <Haken label="Aufbau" checked={aufbau} onChange={setAufbau} />
+              <Haken
+                label={`Aufbau${konfig ? ` (Pauschale ${formatEuro(konfig.aufbauPreis)})` : ''}`}
+                checked={aufbau}
+                onChange={setzeAufbau}
+              />
               <Haken label="Karton" checked={karton} onChange={setKarton} />
             </div>
             <Feld label="Notiz" hinweis="erscheint auf dem Ausdruck">
@@ -334,7 +476,8 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
     retry: 0,
     staleTime: 60_000,
   });
-  const istSerie = data?.artikel.serienart === 'seriennummer' || !!pos.seriennummer;
+  const istWare = pos.typ === 'artikel';
+  const istSerie = istWare && (data?.artikel.serienart === 'seriennummer' || !!pos.seriennummer);
   const verfuegbareSerien = (data?.lager || []).flatMap(l =>
     l.positionen.filter(p => p.seriennummer).map(p => ({ ...p, lagerNr: l.lagerNr, lagerName: l.lagerName })));
   const [manuell, setManuell] = useState(false);
@@ -361,7 +504,7 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
       <div className="flex items-start gap-3">
         <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-500 text-xs font-semibold flex items-center justify-center flex-shrink-0 mt-1.5">{nr}</span>
         <div className="flex-1 grid grid-cols-1 sm:grid-cols-[9rem_1fr_5rem] gap-2">
-          <Input value={pos.artikelnummer} onChange={e => onChange({ artikelnummer: e.target.value })} placeholder="Artikel-Nr." readOnly={pos.sl} className={cn('font-mono text-xs', pos.sl && 'bg-slate-50 text-slate-500')} />
+          <Input value={pos.artikelnummer} onChange={e => onChange({ artikelnummer: e.target.value })} placeholder="Artikel-Nr." readOnly={pos.sl || pos.typ === 'lieferung'} className={cn('font-mono text-xs', (pos.sl || pos.typ === 'lieferung') && 'bg-slate-50 text-slate-500')} />
           <Input value={pos.bezeichnung} onChange={e => onChange({ bezeichnung: e.target.value })} placeholder="Bezeichnung" />
           <div className="flex items-center gap-1">
             <Input
@@ -429,6 +572,11 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
 
       {/* Abholung / Lieferung / mitgenommen – wie "bitte ankreuzen" auf dem Formular */}
       <div className="ml-9 flex flex-wrap items-start justify-between gap-3">
+      {!istWare ? (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-600">
+          {pos.typ === 'lieferung' ? <><Truck className="w-3.5 h-3.5" />Lieferpauschale</> : <><Wrench className="w-3.5 h-3.5" />Aufbaupauschale</>}
+        </span>
+      ) : (
       <div>
         <div className={cn('inline-flex rounded-xl border p-0.5 bg-slate-50', artFehler ? 'border-red-400' : 'border-slate-200')}>
           {ARTEN.map(a => (
@@ -447,6 +595,7 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
         </div>
         {artFehler && <span className="ml-2 text-xs text-red-600">{artFehler}</span>}
       </div>
+      )}
       <PreisFeld pos={pos} onChange={onChange} gesperrt={gesperrt} />
       </div>
     </div>
@@ -463,6 +612,7 @@ function PreisFeld({ pos, onChange, gesperrt }: { pos: Pos; onChange: (teil: Par
   const wert = parseEuro(text);
   const ungueltig = wert === undefined;
   const geaendert = pos.preisSelectLine !== null && pos.einzelpreis !== null && Math.abs(pos.einzelpreis - pos.preisSelectLine) >= 0.005;
+  const quelle = pos.typ === 'aufbau' ? 'Pauschale' : 'SelectLine';
 
   return (
     <div className="text-right">
@@ -496,14 +646,16 @@ function PreisFeld({ pos, onChange, gesperrt }: { pos: Pos; onChange: (teil: Par
       )}
       {geaendert ? (
         <p className="text-xs text-amber-700 mt-1">
-          SelectLine: {formatEuro(pos.preisSelectLine)}
+          {quelle}: {formatEuro(pos.preisSelectLine)}
           {!gesperrt && (
             <button type="button" onClick={() => { onChange({ einzelpreis: pos.preisSelectLine }); setText(formatiert(pos.preisSelectLine)); }}
               className="ml-2 underline hover:text-amber-900">zurücksetzen</button>
           )}
         </p>
       ) : pos.preisSelectLine !== null ? (
-        <p className="text-[11px] text-slate-400 mt-1">Preis aus SelectLine, inkl. MwSt.</p>
+        <p className="text-[11px] text-slate-400 mt-1">{pos.typ === 'aufbau' ? 'Aufbaupauschale' : 'Preis aus SelectLine'}, inkl. MwSt.</p>
+      ) : pos.typ === 'lieferung' ? (
+        <p className="text-[11px] text-amber-700 mt-1">Lieferpreis bitte festlegen</p>
       ) : pos.sl ? (
         <p className="text-[11px] text-slate-400 mt-1">kein Preis in SelectLine</p>
       ) : null}
@@ -511,7 +663,9 @@ function PreisFeld({ pos, onChange, gesperrt }: { pos: Pos; onChange: (teil: Par
   );
 }
 
-function ArtikelHinzufuegen({ onAdd, leer }: { onAdd: (p: Pos) => void; leer: boolean }) {
+function ArtikelHinzufuegen({ onAdd, leer, aufbau, aufbauPreis, onAufbau }: {
+  onAdd: (p: Pos) => void; leer: boolean; aufbau: boolean; aufbauPreis?: number; onAufbau: () => void;
+}) {
   const [eingabe, setEingabe] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => { const t = setTimeout(() => setQ(eingabe.trim()), 350); return () => clearTimeout(t); }, [eingabe]);
@@ -558,13 +712,94 @@ function ArtikelHinzufuegen({ onAdd, leer }: { onAdd: (p: Pos) => void; leer: bo
           ))}
         </div>
       )}
-      <button
-        type="button"
-        onClick={() => onAdd(ausArtikel({ artikelnummer: '', bezeichnung: '' }))}
-        className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-orange-600"
-      >
-        <Plus className="w-3.5 h-3.5" /> Freie Position (ohne SelectLine-Artikel)
-      </button>
+      <div className="flex flex-wrap gap-x-5 gap-y-1">
+        <button
+          type="button"
+          onClick={() => onAdd(ausArtikel({ artikelnummer: '', bezeichnung: '' }))}
+          className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-orange-600"
+        >
+          <Plus className="w-3.5 h-3.5" /> Freie Position (ohne SelectLine-Artikel)
+        </button>
+        {!aufbau && aufbauPreis !== undefined && (
+          <button type="button" onClick={onAufbau} className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-orange-600">
+            <Wrench className="w-3.5 h-3.5" /> Aufbau hinzufügen ({formatEuro(aufbauPreis)})
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Hinweis zur Lieferung: ermittelte Entfernung, Zone, Auswahl von Hand
+function LieferHinweis({ plzOrt, laedt, ergebnis, fehler, konfig, aktiv, ohnePreis, hatPosition, onZone }: {
+  plzOrt: string; laedt: boolean; ergebnis?: LieferzoneErgebnis; fehler: boolean; konfig?: VerkaufsKonfig;
+  aktiv?: string; ohnePreis: boolean; hatPosition: boolean; onZone: (z: LieferzoneArtikel | 'weiter') => void;
+}) {
+  const weiter = konfig?.weiter;
+  const weiterAktiv = !!weiter?.artikelnummer && aktiv === weiter.artikelnummer;
+  const standort = konfig?.standort.split(',').pop()?.trim().replace(/^\d{5}\s*/, '') || 'Standort';
+  let text: React.ReactNode;
+  let warnung = false;
+  if (!plzOrt) text = 'Lieferpreis wird nach Eingabe von PLZ und Ort automatisch ermittelt.';
+  else if (laedt) text = 'Entfernung wird ermittelt …';
+  else if (fehler) { text = 'Entfernung konnte nicht ermittelt werden. Bitte Lieferzone wählen.'; warnung = true; }
+  else if (ergebnis && !ergebnis.gefunden) { text = `„${plzOrt}“ wurde nicht gefunden. PLZ prüfen oder Lieferzone wählen.`; warnung = true; }
+  else if (ergebnis?.km != null) {
+    text = <>Entfernung ab {standort}: <strong>ca. {formatKm(ergebnis.km)} km</strong> (Luftlinie){ergebnis.zone
+      ? <> → {ergebnis.zone.bezeichnung}</>
+      : <> → {ergebnis.weiter?.bezeichnung || 'außerhalb der Lieferzonen'}</>}</>;
+  }
+  if (weiterAktiv && ohnePreis) warnung = true;
+  return (
+    <div className={cn('rounded-xl border px-3 py-2.5 text-xs space-y-2', warnung ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-slate-200 bg-slate-50 text-slate-600')}>
+      <div className="flex items-start gap-1.5">
+        {laedt ? <Spinner className="w-3.5 h-3.5 mt-0.5" /> : <MapPin className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />}
+        <span>{text}</span>
+      </div>
+      {!!konfig?.zonen.length && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-slate-500">{hatPosition ? 'Lieferzone ändern:' : 'Lieferposition hinzufügen:'}</span>
+          {konfig.zonen.map(z => (
+            <button
+              key={z.artikelnummer}
+              type="button"
+              onClick={() => onZone(z)}
+              className={cn(
+                'px-2 py-1 rounded-lg border font-medium transition-colors',
+                aktiv === z.artikelnummer ? 'bg-orange-500 border-orange-500 text-white' : 'bg-white border-slate-200 text-slate-600 hover:border-orange-300'
+              )}
+            >
+              bis {z.bisKm} km{z.preis !== null && ` · ${formatEuro(z.preis)}`}
+            </button>
+          ))}
+          {weiter?.artikelnummer && weiter.abKm != null && (
+            <button
+              type="button"
+              onClick={() => onZone('weiter')}
+              className={cn(
+                'px-2 py-1 rounded-lg border font-medium transition-colors',
+                weiterAktiv ? 'bg-orange-500 border-orange-500 text-white' : 'bg-white border-slate-200 text-slate-600 hover:border-orange-300'
+              )}
+            >
+              über {weiter.abKm} km · Preis frei
+            </button>
+          )}
+        </div>
+      )}
+      {/* Weite Lieferung: kein Preis vorgegeben, Zonenpreise als Orientierung */}
+      {weiterAktiv && !!konfig?.zonen.length && (
+        <div className={cn('rounded-lg border px-2.5 py-2', ohnePreis ? 'border-amber-300 bg-white text-amber-900' : 'border-slate-200 bg-white text-slate-600')}>
+          <p className="font-semibold mb-1">Lieferpreis bitte selbst eintragen. Zur Orientierung:</p>
+          <ul className="space-y-0.5">
+            {konfig.zonen.map(z => (
+              <li key={z.artikelnummer} className="flex justify-between gap-6 max-w-xs">
+                <span>{z.bezeichnung} <span className="text-slate-400 font-mono">({z.artikelnummer})</span></span>
+                <span className="tabular-nums font-medium">{z.preis !== null ? formatEuro(z.preis) : '–'}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </div>
   );
 }

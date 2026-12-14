@@ -84,6 +84,8 @@ export interface AuditLog {
 
 // ── Verkaufsschein ───────────────────────────────────────────────────────────
 export type PositionArt = 'abholung' | 'lieferung' | 'mitgenommen';
+// artikel = Ware; lieferung/aufbau = automatisch eingefügte Leistungspositionen
+export type PositionTyp = 'artikel' | 'lieferung' | 'aufbau';
 
 export interface VerkaufsPosition {
   artikelnummer: string;
@@ -94,7 +96,8 @@ export interface VerkaufsPosition {
   bemerkung: string | null;
   menge: number;
   einheit: string;
-  art: PositionArt;
+  typ?: PositionTyp;
+  art: PositionArt | null;
   einzelpreis: number | null;      // brutto, vom Verkäufer überschreibbar
   preisSelectLine: number | null;  // Brutto-VK aus SelectLine bei Erfassung
 }
@@ -116,6 +119,7 @@ export interface Verkaufsschein {
   aufbau: boolean;
   karton: boolean;
   notiz: string;
+  entfernungKm?: number | null;
   storniert: boolean;
   erstelltVon: string;
   erstelltVonName: string;
@@ -130,4 +134,36 @@ export interface BelegteSerie {
   datum: string;
   kunde: string;
   id: string;
+}
+
+export interface LieferzoneArtikel {
+  bisKm: number;
+  artikelnummer: string;
+  bezeichnung: string;
+  preis: number | null;
+}
+
+export interface VerkaufsKonfig {
+  aufbauPreis: number;
+  aufbauBezeichnung: string;
+  aufbauArtikelnummer: string;
+  standort: string;
+  zonen: LieferzoneArtikel[];
+  weiter: LieferungWeiter;
+}
+
+// Lieferung über die letzte Zone hinaus (108199): kein vorgegebener Preis
+export interface LieferungWeiter {
+  abKm: number | null;
+  artikelnummer: string;
+  bezeichnung: string;
+  preis: null;
+}
+
+export interface LieferzoneErgebnis {
+  gefunden: boolean;
+  km?: number;
+  ort?: string;
+  zone?: LieferzoneArtikel | null;
+  weiter?: LieferungWeiter | null;
 }

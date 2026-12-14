@@ -5,6 +5,8 @@ const zaehlerSchema = new mongoose.Schema({ _id: String, wert: { type: Number, d
 const Zaehler = mongoose.models.Zaehler || mongoose.model('Zaehler', zaehlerSchema);
 
 const ARTEN = ['abholung', 'lieferung', 'mitgenommen'];
+// artikel = Ware; lieferung/aufbau = Leistungspositionen, die das Formular automatisch einfügt
+const TYPEN = ['artikel', 'lieferung', 'aufbau'];
 
 const positionSchema = new mongoose.Schema({
   artikelnummer: { type: String, trim: true, default: '' },
@@ -15,7 +17,8 @@ const positionSchema = new mongoose.Schema({
   bemerkung:     { type: String, trim: true, default: null },  // z. B. Bemerkung der Seriennummer (B-Ware)
   menge:         { type: Number, default: 1, min: 0.001 },
   einheit:       { type: String, default: 'Stk' },
-  art:           { type: String, enum: ARTEN, required: true },
+  typ:           { type: String, enum: TYPEN, default: 'artikel' },
+  art:           { type: String, enum: [...ARTEN, null], default: null },  // nur bei Ware: wie sie zum Kunden kommt
   einzelpreis:   { type: Number, default: null, min: 0 },   // brutto, vom Verkäufer überschreibbar
   preisSelectLine: { type: Number, default: null },          // Brutto-VK aus SelectLine zum Zeitpunkt der Erfassung
 }, { _id: false });
@@ -32,6 +35,8 @@ const verkaufsscheinSchema = new mongoose.Schema({
   },
   positionen: { type: [positionSchema], validate: [v => v.length > 0, 'Mindestens eine Position angeben'] },
   aufbau:     { type: Boolean, default: false },
+  // Luftlinie Standort → Kundenort zum Zeitpunkt der Erfassung (für die Lieferzone)
+  entfernungKm: { type: Number, default: null },
   karton:     { type: Boolean, default: false },
   notiz:      { type: String, trim: true, default: '' },
   storniert:  { type: Boolean, default: false },
@@ -49,5 +54,6 @@ verkaufsscheinSchema.statics.naechsteNummer = async function (datum = new Date()
 };
 
 verkaufsscheinSchema.statics.ARTEN = ARTEN;
+verkaufsscheinSchema.statics.TYPEN = TYPEN;
 
 module.exports = mongoose.model('Verkaufsschein', verkaufsscheinSchema);

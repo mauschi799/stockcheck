@@ -44,7 +44,7 @@ export default function VerkaufsscheinDruckPage() {
   const logo = settings.logos?.print || '/maxgas-logo.png';
   const hatPreise = s.positionen.some(p => p.einzelpreis !== null && p.einzelpreis !== undefined);
   const gesamt = s.positionen.reduce((n, p) => n + (p.einzelpreis ?? 0) * p.menge, 0);
-  const kreuz = (art: PositionArt, soll: PositionArt) => (art === soll ? '✕' : '');
+  const kreuz = (art: PositionArt | null, soll: PositionArt) => (art === soll ? '✕' : '');
 
   return (
     <div className="druck">
@@ -110,6 +110,9 @@ export default function VerkaufsscheinDruckPage() {
                   <div>{p.bezeichnung}</div>
                   {p.seriennummer && (
                     <div className="sn">SN <strong className="mono">{p.seriennummer}</strong></div>
+                  )}
+                  {p.typ === 'lieferung' && s.entfernungKm != null && (
+                    <div className="sn">Entfernung ca. {s.entfernungKm.toLocaleString('de-DE', { maximumFractionDigits: 0 })} km</div>
                   )}
                 </td>
                 <td className="menge">{p.menge.toLocaleString('de-DE')} {p.einheit}</td>

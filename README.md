@@ -17,6 +17,11 @@ Stockcheck **liest nur** aus SelectLine und schreibt nie zurück.
 - **Verkaufsschein**: Auftragszettel für die Kasse (A4-Druck im Layout des Formulars „Grillverkauf“),
   direkt aus Artikel oder Seriennummer, mit Zubehör, Pflichtadresse bei Lieferung, Storno.
   Preise brutto aus SelectLine (Netto-VK × MwSt., Standard `MWST_SATZ=19`), vom Verkäufer überschreibbar.
+  Aufbau als Pauschale (`AUFBAU_PREIS=80`). Bei Lieferung wird die Luftlinie vom Standort Bengel zum Kundenort
+  ermittelt und die Lieferzone eingefügt (`LIEFERZONEN=10:108110,30:108130,60:108160`, darüber
+  `LIEFERUNG_WEITER_ARTIKEL=108199` ohne Preis). Für die Ortsbestimmung geht nur „PLZ Ort“ an
+  OpenStreetMap Nominatim (gedrosselt, Ergebnisse werden in MongoDB zwischengespeichert); der Server
+  braucht dafür Internetzugang. Ohne Treffer wählt der Verkäufer die Zone von Hand.
   Wird nur in Stockcheck gespeichert, nicht in SelectLine.
 - **Intelligente Suche**: verzeiht Tippfehler, vertauschte Buchstaben und ähnlich klingende Schreibweisen
   (Damerau-Levenshtein + Kölner Phonetik), versteht Umlaute und „11kg“ = „11 kg“. Zahlen werden nie
@@ -134,6 +139,8 @@ POST   /api/verkaufsscheine         Verkaufsschein anlegen
 PUT    /api/verkaufsscheine/:id     ändern (Ersteller/Admin)
 POST   /api/verkaufsscheine/:id/storno  stornieren/wiederherstellen
 GET    /api/verkaufsscheine/seriennummern?sn=  schon vergebene Seriennummern
+GET    /api/verkaufsscheine/konfig  Aufbaupauschale, Lieferzonen mit Preisen
+GET    /api/verkaufsscheine/lieferzone?plzOrt=  Entfernung und passende Lieferposition
 GET    /api/users ...               Benutzerverwaltung (Admin)
 GET    /api/version                 Version / Update-Prüfung
 ```

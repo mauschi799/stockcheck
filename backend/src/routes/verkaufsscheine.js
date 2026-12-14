@@ -6,6 +6,8 @@ const express = require('express');
 const Verkaufsschein = require('../models/Verkaufsschein');
 const { auth } = require('../middleware/auth');
 const { createAuditLog } = require('../services/auditService');
+const selectline = require('../services/selectlineService');
+const geo = require('../services/geoService');
 
 const router = express.Router();
 router.use(auth);
@@ -37,29 +39,38 @@ function pruefe(body) {
       bemerkung: text(p.bemerkung, 200) || null,
       menge: Number(p.menge) > 0 ? Math.min(Number(p.menge), 99999) : 1,
       einheit: text(p.einheit, 20) || 'Stk',
+      typ: Verkaufsschein.TYPEN.includes(p.typ) ? p.typ : 'artikel',
       art: Verkaufsschein.ARTEN.includes(p.art) ? p.art : null,
       einzelpreis: preis(p.einzelpreis),
       preisSelectLine: preis(p.preisSelectLine),
     }))
     .filter(p => p.bezeichnung || p.artikelnummer)
-    .map(p => ({ ...p, bezeichnung: p.bezeichnung || p.artikelnummer }));
+    .map(p => ({ ...p, bezeichnung: p.bezeichnung || p.artikelnummer, art: p.typ === 'artikel' ? p.art : null }));
 
   const fehler = {};
   if (!kunde.name) fehler.name = 'Vor- und Nachname angeben';
   if (positionen.length === 0) fehler.positionen = 'Mindestens einen Artikel angeben';
   if (positionen.length > 50) fehler.positionen = 'Höchstens 50 Positionen';
   // Wie auf dem Papierformular: je Artikel ankreuzen, wie er zum Kunden kommt
-  const ohneArt = positionen.find(p => !p.art);
+  const ohneArt = positionen.find(p => p.typ === 'artikel' && !p.art);
   if (ohneArt) fehler.art = `Bei „${ohneArt.bezeichnung}“ Abholung, Lieferung oder mitgenommen wählen`;
+  if (positionen.some(p => p.typ === 'lieferung' && p.einzelpreis === null)) fehler.lieferpreis = 'Bitte einen Lieferpreis eintragen';
   // Bei Lieferung wird die vollständige Adresse gebraucht
-  if (positionen.some(p => p.art === 'lieferung')) {
+  if (positionen.some(p => p.art === 'lieferung' || p.typ === 'lieferung')) {
     if (!kunde.strasse) fehler.strasse = 'Für die Lieferung Straße und Hausnummer angeben';
     if (!kunde.plzOrt) fehler.plzOrt = 'Für die Lieferung PLZ und Ort angeben';
     if (!kunde.telefon) fehler.telefon = 'Für die Lieferung eine Telefonnummer angeben';
   }
   if (Object.keys(fehler).length) return { fehler };
   return {
-    daten: { kunde, positionen, aufbau: !!body.aufbau, karton: !!body.karton, notiz: text(body.notiz, 1000) },
+    daten: {
+      kunde, positionen,
+      aufbau: !!body.aufbau || positionen.some(p => p.typ === 'aufbau'),
+      karton: !!body.karton,
+      notiz: text(body.notiz, 1000),
+      entfernungKm: Number.isFinite(Number(body.entfernungKm)) && body.entfernungKm !== null && body.entfernungKm !== ''
+        ? Math.round(Number(body.entfernungKm) * 10) / 10 : null,
+    },
   };
 }
 
@@ -100,6 +111,64 @@ router.get('/', async (req, res) => {
     ]);
     res.json({ eintraege, gesamt, seite, seiten: Math.max(1, Math.ceil(gesamt / proSeite)) });
   } catch (err) { res.status(500).json({ message: err.message }); }
+});
+
+// Artikel einer Lieferzone mit Bezeichnung und Preis aus SelectLine
+async function zonenArtikel(zone) {
+  let a = null;
+  try { a = await selectline.getArticle(zone.artikelnummer); } catch { /* SelectLine nicht erreichbar */ }
+  return {
+    bisKm: zone.bisKm,
+    artikelnummer: zone.artikelnummer,
+    bezeichnung: a?.bezeichnung || `Lieferung bis ${zone.bisKm} km`,
+    preis: a?.preis ?? null,
+  };
+}
+
+// Lieferung über die letzte Zone hinaus (108199): Bezeichnung aus SelectLine, Preis bewusst leer
+async function weiterArtikel() {
+  const nr = geo.weiterArtikel();
+  const letzte = geo.lieferzonen().slice(-1)[0];
+  const ab = letzte ? letzte.bisKm : null;
+  let a = null;
+  if (nr) { try { a = await selectline.getArticle(nr); } catch { /* SelectLine nicht erreichbar */ } }
+  return { abKm: ab, artikelnummer: nr, bezeichnung: a?.bezeichnung || (ab ? `Lieferung über ${ab} km` : 'Lieferung'), preis: null };
+}
+
+const aufbauPreis = () => {
+  const n = parseFloat(String(process.env.AUFBAU_PREIS ?? '80').replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 ? n : 80;
+};
+
+// GET /api/verkaufsscheine/konfig – Aufbaupauschale, Standort, Lieferzonen mit Preisen
+router.get('/konfig', async (req, res) => {
+  try {
+    res.json({
+      aufbauPreis: aufbauPreis(),
+      aufbauBezeichnung: process.env.AUFBAU_BEZEICHNUNG || 'Aufbau',
+      aufbauArtikelnummer: process.env.AUFBAU_ARTIKELNUMMER || '',
+      standort: geo.standort().name,
+      zonen: await Promise.all(geo.lieferzonen().map(zonenArtikel)),
+      weiter: await weiterArtikel(),
+    });
+  } catch (err) { res.status(500).json({ message: err.message }); }
+});
+
+// GET /api/verkaufsscheine/lieferzone?plzOrt=54538 Bengel – Entfernung und passende Lieferposition
+router.get('/lieferzone', async (req, res) => {
+  const plzOrt = text(req.query.plzOrt, 120);
+  if (!plzOrt) return res.status(400).json({ message: 'PLZ und Ort angeben' });
+  try {
+    const r = await geo.lieferzone(plzOrt);
+    if (!r.gefunden) return res.json({ gefunden: false });
+    res.json({
+      gefunden: true, km: r.km, ort: r.ort,
+      zone: r.zone ? await zonenArtikel(r.zone) : null,
+      weiter: r.zone ? null : await weiterArtikel(),
+    });
+  } catch (err) {
+    res.status(502).json({ message: 'Entfernung konnte nicht ermittelt werden (Ortsdienst nicht erreichbar)' });
+  }
 });
 
 // GET /api/verkaufsscheine/seriennummern?sn=a,b – schon vergebene Seriennummern

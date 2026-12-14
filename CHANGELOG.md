@@ -5,6 +5,18 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.5.0] - 2026-12-14
+
+### Neu
+- Lieferung auf dem Verkaufsschein: Sobald ein Artikel geliefert wird, ermittelt Stockcheck aus PLZ und Ort die Entfernung (Luftlinie ab Bengel) und fügt die passende Lieferpauschale als eigene Position ein: 108110 bis 10 km, 108130 bis 30 km, 108160 bis 60 km, Preis aus SelectLine
+- Weiter als 60 km: Es wird 108199 ohne Preis eingefügt. Der Verkäufer trägt den Lieferpreis selbst ein und sieht dabei die Preise der drei Lieferzonen zur Orientierung
+- Die Lieferzone lässt sich von Hand wählen, z. B. wenn ein Ort nicht gefunden wird
+- Aufbau als eigene Position mit Pauschale 80,00 € (Haken „Aufbau“ oder „Aufbau hinzufügen“)
+- Liefer- und Aufbaupreis sind wie alle Preise vom Verkäufer änderbar und stehen auf dem Ausdruck, die Lieferung mit der ungefähren Entfernung
+
+### Geändert
+- Ein Verkaufsschein mit Lieferposition lässt sich erst speichern, wenn ein Lieferpreis eingetragen ist
+
 ## [1.4.0] - 2026-12-14
 
 ### Neu

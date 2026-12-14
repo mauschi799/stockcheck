@@ -96,4 +96,6 @@ export const verkaufsscheinApi = {
   storno: (id: string, rueckgaengig = false) => api.post(`/verkaufsscheine/${id}/storno`, { rueckgaengig }).then(r => r.data),
   belegteSerien: (sn: string[], ausser?: string) =>
     api.get('/verkaufsscheine/seriennummern', { params: { sn: sn.join(','), ausser } }).then(r => r.data),
+  konfig: () => api.get('/verkaufsscheine/konfig').then(r => r.data),
+  lieferzone: (plzOrt: string) => api.get('/verkaufsscheine/lieferzone', { params: { plzOrt } }).then(r => r.data),
 };

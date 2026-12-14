@@ -51,7 +51,7 @@ export default function VerkaufsscheinListePage() {
         ) : (
           <Card className="divide-y divide-slate-100 overflow-hidden">
             {data.eintraege.map(s => {
-              const lieferung = s.positionen.some(p => p.art === 'lieferung');
+              const lieferung = s.positionen.some(p => p.art === 'lieferung' || p.typ === 'lieferung');
               const sn = s.positionen.filter(p => p.seriennummer).map(p => p.seriennummer);
               return (
                 <div

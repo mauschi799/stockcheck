@@ -511,6 +511,7 @@ const demo = (() => {
     '30130': 1.95, '30140': 24.90, '40002': 3.99, '40010': 29.95, '50002': 12.90, '50020': 45.00, '50030': 52.00,
     '50040': 58.00, '60010': 9.99, '60020': 3.49, '70001': 199.00,
     'RPS425RSIBPSS-2': 1449.00, 'RXT525SIBPSS-1': 1199.00, 'PRO665RSIBPSS-3': 2399.00,
+    '108110': 29.00, '108130': 49.00, '108160': 89.00,
   };
   const ARTIKEL = [
     ['10011', 'Propangas 11 kg Füllung', 'Stk', '4006381333931'],
@@ -541,6 +542,10 @@ const demo = (() => {
     ['RPS425RSIBPSS-2', 'Rogue PRO-S 425 RSIB Edelstahl', 'Stk', null],
     ['RXT525SIBPSS-1', 'Rogue XT 525 SIB Edelstahl', 'Stk', null],
     ['PRO665RSIBPSS-3', 'Prestige PRO 665 RSIB Edelstahl', 'Stk', null],
+    ['108110', 'Lieferung bis 10 km', 'Stk', null],
+    ['108130', 'Lieferung bis 30 km', 'Stk', null],
+    ['108160', 'Lieferung bis 60 km', 'Stk', null],
+    ['108199', 'Lieferung über 60 km', 'Stk', null],
   ].map(([artikelnummer, bezeichnung, einheit, ean]) => ({
     artikelnummer, bezeichnung, zusatz: null, einheit, ean, gruppe: null, bestandArtikel: null, inaktiv: false,
     // Netto-VK wie in SelectLine, brutto = netto × 1,19
