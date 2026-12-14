@@ -5,6 +5,12 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.5.1] - 2026-12-14
+
+### Geändert
+- Ausdruck: Der Liefertermin ist grau hinterlegt und fällt dadurch besser auf.
+- Ausdruck: Die Felder zum Abhaken (Bezahlt, Ware im Haus, Kunde informiert, Abgeholt, Geliefert) stehen wieder in eigenen Kacheln.
+
 ## [1.5.0] - 2026-12-14
 
 ### Neu

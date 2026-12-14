@@ -178,7 +178,7 @@ export default function VerkaufsscheinDruckPage() {
         </table>
 
         {geliefert && (
-          <p className="hinweis">
+          <p className="hinweis grau">
             <strong>Lieferung:</strong>{' '}
             {s.wunschtermin ? <>Wunschtermin {formatTermin(s.wunschtermin)}</> : LIEFERZEIT_STANDARD}
             {s.terminHinweis && <> – {s.terminHinweis}</>}
@@ -246,13 +246,14 @@ const DRUCK_CSS = `
   .liste tr.summe td { border-bottom: none; border-top: 1px solid #000; padding-top: 2mm; font-weight: 700; font-size: 11.5pt; }
 
   .hinweis { margin: 5mm 0 0; font-size: 10.5pt; line-height: 1.4; }
+  .hinweis.grau { background: #f1f5f9; border-radius: 2mm; padding: 3mm 4mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
-  .stationen { display: flex; gap: 5mm; margin-top: 10mm; }
-  .station { flex: 1; max-width: 42mm; }
-  .station .label { font-size: 10.5pt; display: flex; align-items: center; }
-  .box { display: inline-block; width: 4mm; height: 4mm; border: 1.2px solid #000; margin-right: 2mm; flex-shrink: 0; }
-  .station .linie { border-bottom: 1px solid #000; height: 8mm; }
-  .station .unter { font-size: 7.5pt; color: #444; padding-top: .6mm; }
+  .stationen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; margin-top: 9mm; }
+  .station { border: 1px solid #94a3b8; border-radius: 2mm; padding: 2.5mm 3mm; min-height: 21mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .station .label { font-size: 10pt; font-weight: 700; display: flex; align-items: center; }
+  .box { display: inline-block; width: 4.5mm; height: 4.5mm; border: 1.3px solid #000; border-radius: .8mm; margin-right: 2mm; flex-shrink: 0; }
+  .station .linie { margin-top: 6mm; border-bottom: 1px solid #64748b; }
+  .station .unter { font-size: 7.5pt; color: #64748b; text-align: right; padding-top: .5mm; }
 
   footer { margin-top: 12mm; padding-top: 1.5mm; border-top: .5px solid #999; font-size: 8pt; color: #444; display: flex; justify-content: space-between; }
   @media print {
