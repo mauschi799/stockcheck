@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, RefreshCw, Star, AlertTriangle, Info, Code, Warehouse, Search, Barcode, Tag, MapPin, ClipboardList } from 'lucide-react';
-import { stockApi } from '../api';
-import { ArtikelBestand, Favorit, BestandPosition } from '../types';
+import { stockApi, verkaufsscheinApi } from '../api';
+import { ArtikelBestand, Favorit, BestandPosition, BelegteSerie } from '../types';
 import { PageHeader, Card, Spinner, Button, AmpelBadge, EmptyState } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
 import { formatMenge, formatTime, cn } from '../utils';
@@ -21,6 +21,17 @@ export default function ArtikelBestandPage() {
     queryFn: () => stockApi.article(nr),
     retry: 0,
   });
+
+  // Seriennummern, die schon auf einem (nicht stornierten) Verkaufsschein stehen
+  const alleSerien = [...new Set((data?.lager || []).flatMap(l => l.positionen.map(p => p.seriennummer)).filter((x): x is string => !!x))];
+  const { data: belegt = [] } = useQuery<BelegteSerie[]>({
+    queryKey: ['belegte-serien', alleSerien.join(',')],
+    queryFn: () => verkaufsscheinApi.belegteSerien(alleSerien),
+    enabled: alleSerien.length > 0,
+    staleTime: 10_000,
+  });
+  const scheineJeSerie = new Map<string, BelegteSerie[]>();
+  for (const b of belegt) scheineJeSerie.set(b.seriennummer, [...(scheineJeSerie.get(b.seriennummer) || []), b]);
 
   const { data: favoriten = [] } = useQuery<Favorit[]>({
     queryKey: ['favoriten-liste'],
@@ -205,7 +216,7 @@ export default function ArtikelBestandPage() {
                         {l.positionen.length > 0 && (
                           <tr>
                             <td colSpan={spalten} className="px-4 pb-3 pt-0">
-                              <Positionen positionen={l.positionen} einheit={einheit} filterAktiv={!!snFilter.trim()} onVerkauf={sn => verkauf(sn, l.lagerNr)} />
+                              <Positionen positionen={l.positionen} einheit={einheit} filterAktiv={!!snFilter.trim()} onVerkauf={sn => verkauf(sn, l.lagerNr)} scheine={scheineJeSerie} />
                             </td>
                           </tr>
                         )}
@@ -264,8 +275,9 @@ function Kennzahl({ label, wert, einheit, hervorheben }: { label: string; wert: 
 const HINWEIS = /b-?ware|besch[aä]digt|defekt|kratzer|delle|mangel|reklam|ausstellung|vorf[uü]hr|reserviert f|gebraucht|retoure/i;
 const MAX_ZEILEN = 8;
 
-function Positionen({ positionen, einheit, filterAktiv, onVerkauf }: {
+function Positionen({ positionen, einheit, filterAktiv, onVerkauf, scheine }: {
   positionen: BestandPosition[]; einheit: string; filterAktiv: boolean; onVerkauf: (sn: string) => void;
+  scheine: Map<string, BelegteSerie[]>;
 }) {
   const [alle, setAlle] = useState(false);
   const zeigen = alle || filterAktiv ? positionen : positionen.slice(0, MAX_ZEILEN);
@@ -275,6 +287,7 @@ function Positionen({ positionen, einheit, filterAktiv, onVerkauf }: {
         const hinweis = p.bemerkung && HINWEIS.test(p.bemerkung);
         const kennung = p.seriennummer || p.charge || p.lagerplatz;
         const Icon = p.seriennummer ? Barcode : p.charge ? Tag : MapPin;
+        const vergeben = p.seriennummer ? scheine.get(p.seriennummer) || [] : [];
         return (
           <div key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
             <span className="flex items-center gap-1.5 font-mono text-xs text-slate-800 min-w-[9rem]">
@@ -289,6 +302,15 @@ function Positionen({ positionen, einheit, filterAktiv, onVerkauf }: {
                 {p.bemerkung}
               </span>
             )}
+            {/* Schon verkauft: auf welchem Verkaufsschein */}
+            {vergeben.map(v => (
+              <Link key={v.id} to={`/verkaufsscheine/${v.id}`}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs bg-red-50 text-red-700 border border-red-200 hover:bg-red-100"
+                title={`Verkaufsschein ${v.nummer} öffnen`}>
+                <ClipboardList className="w-3 h-3 flex-shrink-0" />
+                Verkaufsschein {v.nummer}{v.kunde ? ` · ${v.kunde}` : ''}
+              </Link>
+            ))}
             {/* Menge nur anzeigen, wenn sie nicht die übliche 1 einer Seriennummer ist */}
             {!(p.seriennummer && p.bestand === 1) && (
               <span className="ml-auto text-xs tabular-nums text-slate-600 whitespace-nowrap">{formatMenge(p.bestand)} {einheit}</span>
@@ -299,9 +321,10 @@ function Positionen({ positionen, einheit, filterAktiv, onVerkauf }: {
             {p.seriennummer && (
               <button
                 onClick={() => onVerkauf(p.seriennummer!)}
-                className={cn('flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-orange-600 hover:bg-orange-50 border border-orange-200',
+                className={cn('flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium border',
+                  vergeben.length ? 'text-slate-500 border-slate-200 hover:bg-slate-100' : 'text-orange-600 border-orange-200 hover:bg-orange-50',
                   p.bestand === 1 && 'ml-auto')}
-                title="Verkaufsschein mit dieser Seriennummer schreiben"
+                title={vergeben.length ? 'Steht schon auf einem Verkaufsschein – trotzdem einen neuen schreiben' : 'Verkaufsschein mit dieser Seriennummer schreiben'}
               >
                 <ClipboardList className="w-3.5 h-3.5" /> Verkaufen
               </button>

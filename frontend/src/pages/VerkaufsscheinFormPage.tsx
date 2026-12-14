@@ -11,6 +11,8 @@ import {
 } from '../types';
 import { PageHeader, Card, Spinner, Button, Input } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
+import LieferterminWahl from '../components/LieferterminWahl';
+import { fruehesterLiefertag, istLiefertag } from '../utils/liefertage';
 import { cn, formatDate, formatEuro, formatTermin, parseEuro, ART_LABELS, LIEFERZEIT_STANDARD } from '../utils';
 
 const LEERER_KUNDE: Kunde = { name: '', zusatz: '', strasse: '', plzOrt: '', telefon: '', email: '' };
@@ -69,6 +71,8 @@ export default function VerkaufsscheinFormPage() {
   const [entfernungKm, setEntfernungKm] = useState<number | null>(null);
   const [wunschtermin, setWunschtermin] = useState('');
   const [terminHinweis, setTerminHinweis] = useState('');
+  // Verkäufer hat „ohne Wunschtermin“ gewählt: nicht wieder vorbelegen
+  const [terminGeleert, setTerminGeleert] = useState(false);
   // Verkäufer hat die Lieferposition entfernt: nicht wieder automatisch einfügen
   const [lieferEntfernt, setLieferEntfernt] = useState(false);
   // PLZ/Ort, für den die Lieferzone zuletzt übernommen wurde
@@ -135,6 +139,12 @@ export default function VerkaufsscheinFormPage() {
   const ohnePreis = positionen.filter(p => p.einzelpreis === null).length;
   const darfAendern = istNeu || isAdmin || schein?.erstelltVon === user?._id;
   const gesperrt = !darfAendern || !!schein?.storniert;
+
+  // Neuer Verkaufsschein mit Lieferung: frühester Liefertermin (heute + 1 Woche, nächster Werktag) ist vorausgewählt
+  useEffect(() => {
+    if (istNeu && lieferung && !wunschtermin && !terminGeleert) setWunschtermin(fruehesterLiefertag());
+  }, [istNeu, lieferung, wunschtermin, terminGeleert]);
+  const waehleTermin = (t: string) => { setWunschtermin(t); setTerminGeleert(!t); };
 
   // ── Lieferung: Entfernung zum Kundenort → passende Lieferposition ──
   const [plzOrtVerzoegert, setPlzOrtVerzoegert] = useState('');
@@ -217,8 +227,12 @@ export default function VerkaufsscheinFormPage() {
       if (p.typ === 'artikel' && !p.art) f[`art-${p.key}`] = 'Bitte ankreuzen';
       if (p.typ === 'lieferung' && p.einzelpreis === null) f.lieferpreis = 'Bitte einen Lieferpreis eintragen';
     });
+    // Ein bereits gespeicherter Termin bleibt gültig; neu gewählte Termine müssen Liefertage sein
+    if (lieferung && wunschtermin && wunschtermin !== (schein?.wunschtermin || '') && !istLiefertag(wunschtermin)) {
+      f.wunschtermin = `An diesem Tag wird nicht geliefert, frühestens ${formatTermin(fruehesterLiefertag())}`;
+    }
     return f;
-  }, [kunde, positionen, lieferung]);
+  }, [kunde, positionen, lieferung, wunschtermin, schein]);
   const zeigeFehler = { ...(versucht ? pruefung : {}), ...fehler };
 
   // Seriennummern doppelt? (in diesem Formular oder auf anderen Verkaufsscheinen)
@@ -366,13 +380,8 @@ export default function VerkaufsscheinFormPage() {
             {lieferung && (
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <Feld label="Wunschtermin Lieferung" hinweis="optional">
-                    <div className="flex items-center gap-2">
-                      <Input type="date" value={wunschtermin} min={istNeu ? heute() : undefined} onChange={e => setWunschtermin(e.target.value)} aria-label="Wunschtermin" />
-                      {wunschtermin && !gesperrt && (
-                        <button type="button" onClick={() => setWunschtermin('')} className="text-xs text-slate-500 hover:text-red-600 whitespace-nowrap">entfernen</button>
-                      )}
-                    </div>
+                  <Feld label="Wunschtermin Lieferung" hinweis="Mo–Fr, ohne Feiertage">
+                    <LieferterminWahl value={wunschtermin} onChange={waehleTermin} disabled={gesperrt} gespeichert={schein?.wunschtermin} />
                   </Feld>
                   <Feld label="Hinweis zum Termin" hinweis="optional">
                     <Input value={terminHinweis} onChange={e => setTerminHinweis(e.target.value)} maxLength={80} placeholder="z. B. vormittags, vorher anrufen" aria-label="Hinweis zum Termin" />

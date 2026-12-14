@@ -5,6 +5,17 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.2.0] - 2026-12-14
+
+### Neu
+- Liefertermin über einen eigenen Kalender: frühestens eine Woche nach heute, vorausgewählt ist der früheste mögliche Tag
+- Wochenenden und Feiertage in Rheinland-Pfalz sind im Kalender rot markiert und nicht wählbar
+- In der Bestandsansicht steht neben jeder Seriennummer, ob sie schon auf einem Verkaufsschein steht (mit Nummer und Kunde, per Klick zu öffnen)
+
+### Geändert
+- Der Verkaufsschein wird immer auf genau eine DIN-A4-Seite im Hochformat gedruckt; bei vielen Positionen wird er verkleinert statt auf zwei Seiten verteilt
+- Die Druckansicht passt sich auf Smartphone und Tablet der Bildschirmbreite an
+
 ## [1.1.1] - 2026-12-14
 
 ### Geändert

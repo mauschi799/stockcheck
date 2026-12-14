@@ -8,6 +8,7 @@ const { auth } = require('../middleware/auth');
 const { createAuditLog } = require('../services/auditService');
 const selectline = require('../services/selectlineService');
 const geo = require('../services/geoService');
+const { pruefeLiefertag } = require('../utils/liefertage');
 
 const router = express.Router();
 router.use(auth);
@@ -23,7 +24,8 @@ const preis = (v) => {
 const text = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 // Eingaben bereinigen und prüfen. Liefert { daten } oder { fehler }.
-function pruefe(body) {
+// vorherTermin: beim Ändern der bisher gespeicherte Wunschtermin (der bleibt gültig, auch wenn er inzwischen zu früh wäre)
+function pruefe(body, vorherTermin = null) {
   const k = body.kunde || {};
   const kunde = {
     name: text(k.name, 120), zusatz: text(k.zusatz, 120), strasse: text(k.strasse, 120),
@@ -60,8 +62,11 @@ function pruefe(body) {
   if (geliefert && body.wunschtermin) {
     const t = String(body.wunschtermin).slice(0, 10);
     const d = new Date(`${t}T12:00:00Z`);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(t) && !isNaN(d) && d.toISOString().slice(0, 10) === t) wunschtermin = t;
-    else fehler.wunschtermin = 'Wunschtermin ist kein gültiges Datum';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(t) && !isNaN(d) && d.toISOString().slice(0, 10) === t) {
+      // Frühestens heute + 1 Woche, kein Wochenende, kein Feiertag in RLP
+      const grund = t === vorherTermin ? null : pruefeLiefertag(t);
+      if (grund) fehler.wunschtermin = grund; else wunschtermin = t;
+    } else fehler.wunschtermin = 'Wunschtermin ist kein gültiges Datum';
   }
   if (positionen.some(p => p.typ === 'lieferung' && p.einzelpreis === null)) fehler.lieferpreis = 'Bitte einen Lieferpreis eintragen';
   // Bei Lieferung wird die vollständige Adresse gebraucht
@@ -235,7 +240,7 @@ router.put('/:id', async (req, res) => {
     if (!schein) return res.status(404).json({ message: 'Verkaufsschein nicht gefunden' });
     if (!darfAendern(req.user, schein)) return res.status(403).json({ message: 'Nur der Ersteller oder ein Administrator kann den Verkaufsschein ändern' });
     if (schein.storniert) return res.status(409).json({ message: 'Stornierte Verkaufsscheine können nicht geändert werden' });
-    const { daten, fehler } = pruefe(req.body);
+    const { daten, fehler } = pruefe(req.body, schein.wunschtermin || null);
     if (fehler) return res.status(400).json({ message: Object.values(fehler)[0], fehler });
     Object.assign(schein, daten);
     await schein.save();

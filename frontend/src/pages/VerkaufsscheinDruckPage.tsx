@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { verkaufsscheinApi } from '../api';
@@ -13,6 +13,9 @@ import { formatDate, formatTermin, LIEFERZEIT_STANDARD } from '../utils';
 const MIN_ZEILEN = 8;
 const euro = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ADRESS_ZEILEN = 5;
+// A4 hoch: 210 × 297 mm, Ränder oben/unten je 12 mm → nutzbare Höhe 273 mm
+const PX_JE_MM = 96 / 25.4;
+const BLATT_BREITE_PX = 210 * PX_JE_MM;
 
 export default function VerkaufsscheinDruckPage() {
   const { id = '' } = useParams();
@@ -24,17 +27,54 @@ export default function VerkaufsscheinDruckPage() {
     queryFn: () => verkaufsscheinApi.get(id),
   });
 
+  // Inhalt immer auf genau eine A4-Seite (hoch) bringen: ist er zu lang (viele Positionen, lange Notiz),
+  // wird er verkleinert statt auf eine zweite Seite umzubrechen.
+  const inhalt = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(1);
+  const passeAn = useCallback(() => {
+    const el = inhalt.current;
+    const blatt = el?.parentElement;
+    if (!el || !blatt) return;
+    // Im Verhältnis zum Blatt messen, so stört die Bildschirm-Verkleinerung nicht
+    const nutz = () => blatt.getBoundingClientRect().height * (273 / 297);
+    let f = 1;
+    el.style.zoom = '';
+    for (let i = 0; i < 4; i++) { // Tabellen brechen beim Verkleinern neu um: mehrmals nachmessen
+      const h = el.getBoundingClientRect().height;
+      if (h <= nutz() + 0.5) break;
+      f = Math.max(0.4, Math.floor(f * (nutz() / h) * 1000) / 1000);
+      el.style.zoom = String(f);
+    }
+    // direkt am Element lassen (React setzt den Stil nicht neu, wenn sich der Wert nicht ändert)
+    el.style.zoom = f < 1 ? String(f) : '';
+    setFit(f);
+  }, []);
+  useLayoutEffect(() => { if (s) passeAn(); }, [s, passeAn]);
+
+  // Bildschirm: Blatt auf schmalen Geräten (Smartphone, Tablet hochkant) ganz einpassen
+  const [bildschirm, setBildschirm] = useState(1);
+  useEffect(() => {
+    const neu = () => setBildschirm(Math.min(1, (window.innerWidth - 16) / BLATT_BREITE_PX));
+    neu();
+    window.addEventListener('resize', neu);
+    return () => window.removeEventListener('resize', neu);
+  }, []);
+
   useEffect(() => {
     if (!s) return;
     document.title = `Verkaufsschein ${s.nummer}`;
-    if (vorschau) return;
-    // Logo und Schrift erst laden lassen, dann Druckdialog öffnen
+    // Logo und Schrift erst laden lassen, dann neu einpassen und ggf. den Druckdialog öffnen
     let aktiv = true;
+    const bilder = [...document.images].filter(b => !b.complete).map(b => new Promise(r => { b.onload = b.onerror = r; }));
     const t = setTimeout(() => {
-      Promise.race([document.fonts?.ready, new Promise(r => setTimeout(r, 2500))]).then(() => { if (aktiv) window.print(); });
+      Promise.race([Promise.all([document.fonts?.ready, ...bilder]), new Promise(r => setTimeout(r, 2500))]).then(() => {
+        if (!aktiv) return;
+        passeAn();
+        if (!vorschau) requestAnimationFrame(() => { if (aktiv) window.print(); });
+      });
     }, 400);
     return () => { aktiv = false; clearTimeout(t); };
-  }, [s, vorschau]);
+  }, [s, vorschau, passeAn]);
 
   if (error) return <p style={{ padding: 24 }}>Verkaufsschein nicht gefunden.</p>;
   if (!s) return <p style={{ padding: 24 }}>Wird geladen …</p>;
@@ -58,7 +98,8 @@ export default function VerkaufsscheinDruckPage() {
         <button onClick={() => window.close()}>Schließen</button>
       </div>
 
-      <div className="blatt">
+      <div className="blatt" style={{ '--bz': bildschirm } as React.CSSProperties}>
+       <div className="inhalt" ref={inhalt} data-fit={fit}>
         <header>
           <div className="nummer">
             Nr. <strong>{s.nummer}</strong>
@@ -175,6 +216,7 @@ export default function VerkaufsscheinDruckPage() {
         </div>
 
         <footer>Erstellt von {s.erstelltVonName} · {new Date(s.createdAt).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })} Uhr</footer>
+       </div>
       </div>
     </div>
   );
@@ -183,14 +225,16 @@ export default function VerkaufsscheinDruckPage() {
 // Einheitliche Schrift auf allen Geräten: Carlito (frei, gleiche Form und Maße wie Calibri)
 const DRUCK_CSS = `
   @import url('https://fonts.googleapis.com/css2?family=Carlito:ital,wght@0,400;0,700;1,400;1,700&display=swap');
-  @page { size: A4; margin: 12mm 12mm 12mm 14mm; }
+  /* Immer DIN A4 hochkant, eine Seite. Ränder stecken im Blatt selbst, damit jeder Browser gleich druckt. */
+  @page { size: A4 portrait; margin: 0; }
   body { background: #e2e8f0; }
   .druck { font-family: Carlito, Calibri, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; color: #000; font-variant-numeric: tabular-nums; -webkit-text-size-adjust: 100%; }
   .druck button { font-family: inherit; }
   .aktionen { display: flex; gap: 8px; justify-content: center; padding: 12px; }
   .aktionen button { padding: 8px 18px; border-radius: 10px; border: 1px solid #cbd5e1; background: #fff; font-size: 14px; cursor: pointer; }
   .aktionen button:first-child { background: #f97316; color: #fff; border-color: #f97316; }
-  .blatt { width: 210mm; min-height: 297mm; margin: 0 auto 24px; background: #fff; padding: 12mm 12mm 12mm 14mm; box-sizing: border-box; box-shadow: 0 4px 24px rgba(0,0,0,.12); }
+  .blatt { width: 210mm; height: 297mm; overflow: hidden; margin: 0 auto 24px; background: #fff; padding: 12mm 12mm 12mm 14mm; box-sizing: border-box; box-shadow: 0 4px 24px rgba(0,0,0,.12); }
+  @media screen { .blatt { zoom: var(--bz, 1); } }
   header { display: flex; justify-content: space-between; align-items: flex-start; min-height: 16mm; }
   .nummer { font-size: 11pt; padding-top: 2mm; }
   .nummer strong { font-size: 14pt; letter-spacing: .5px; }
@@ -238,7 +282,8 @@ const DRUCK_CSS = `
   @media print {
     body { background: #fff; }
     .aktionen { display: none; }
-    .blatt { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+    html, body { margin: 0; padding: 0; }
+    .blatt { width: 210mm; height: 296.5mm; margin: 0; box-shadow: none; zoom: 1; break-after: avoid; page-break-after: avoid; }
     .artikel th.ankreuzen { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
 `;
