@@ -615,21 +615,6 @@ export default function WhitelabelPage() {
                       ))}
                     </div>
                   </div>
-                  <div className="flex items-center justify-between py-1">
-                    <div>
-                      <div className="text-sm font-medium text-slate-700">Demo-Hinweis anzeigen</div>
-                      <div className="text-xs text-slate-400">Zeigt Testzugangsdaten auf der Login-Seite</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setNested('login', { showDemoHint: !local.login?.showDemoHint })}
-                      className={cn('w-9 h-5 rounded-full transition-colors relative',
-                        local.login?.showDemoHint ? 'bg-orange-500' : 'bg-slate-200')}
-                    >
-                      <span className={cn('absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all',
-                        local.login?.showDemoHint ? 'left-[17px]' : 'left-[2px]')} />
-                    </button>
-                  </div>
                 </div>
               </>
             )}

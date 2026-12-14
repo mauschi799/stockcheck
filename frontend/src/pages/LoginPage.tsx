@@ -175,15 +175,6 @@ export default function LoginPage() {
               Anmeldung läuft...
             </div>
           )}
-
-          {/* Hint */}
-          {settings.login.showDemoHint && (
-            <div className="mt-5 pt-4 border-t border-slate-100">
-              <p className="text-xs text-slate-400 text-center">
-                Demo: admin / 1234 • mitarbeiter / 2345 • filiale / 3456
-              </p>
-            </div>
-          )}
         </div>
       </div>
     </div>

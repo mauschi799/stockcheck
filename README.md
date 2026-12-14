@@ -95,7 +95,7 @@ npm install
 npm run dev               # http://localhost:3000
 ```
 
-Demo-Zugänge nach `npm run seed`:
+Demo-Zugänge nach `npm run seed` (nur für die lokale Entwicklung, nie auf dem Server ausführen):
 
 | Benutzername | PIN  | Rolle |
 |--------------|------|-------|
@@ -114,7 +114,8 @@ cd stockcheck
 ```
 
 - Das Portal läuft standardmäßig auf **Port 3001**, damit es neben dem Orderdesk (3000) auf demselben
-  Server laufen kann. Das Backend hat keinen Port nach außen, nginx im Frontend-Container leitet `/api`
+  Server laufen kann. Läuft Caddy (HTTPS) davor, `FRONTEND_BIND=127.0.0.1` in der `.env` setzen, damit
+  der unverschlüsselte Port nicht im Netz offen ist. Das Backend hat keinen Port nach außen, nginx im Frontend-Container leitet `/api`
   intern weiter.
 - Wie beim Orderdesk wird das externe Docker-Netz `proxy-net` erwartet
   (einmalig: `docker network create proxy-net`).

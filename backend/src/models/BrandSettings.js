@@ -42,7 +42,6 @@ const brandSettingsSchema = new mongoose.Schema({
       default: 'from-slate-900 via-slate-800 to-slate-900'
     },
     tagline: { type: String, default: 'Warenbestände aus SelectLine', maxlength: 120 },
-    showDemoHint: { type: Boolean, default: true },
   },
 
   // Custom CSS injected into the app (advanced)

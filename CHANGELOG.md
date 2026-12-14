@@ -5,6 +5,17 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.3.1] - 2026-12-14
+
+### Geändert
+- Die Anmeldeseite zeigt keine Demo-Zugangsdaten mehr an (auch die Einstellung dafür ist entfallen).
+- Nach 10 falschen PIN-Eingaben wird nur noch der betroffene Benutzer für 15 Minuten gesperrt, nicht mehr alle Geräte gleichzeitig.
+- Das Protokoll zeigt jetzt die tatsächliche Geräte-Adresse statt der des Servers.
+
+### Behoben
+- Zusätzlicher Schutz der Web-Oberfläche gegen Einbetten in fremde Seiten und eingeschleuste Skripte.
+- Fehlermeldungen geben keine internen Details des Servers mehr preis.
+
 ## [1.3.0] - 2026-12-14
 
 ### Neu

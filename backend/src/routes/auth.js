@@ -10,14 +10,27 @@ const router = express.Router();
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 20,
+  skipSuccessfulRequests: true,
   message: { message: 'Zu viele Anmeldeversuche — bitte 15 Minuten warten' },
   standardHeaders: true,
   legacyHeaders: false,
 });
 
+// Zusätzlich je Benutzername: höchstens 10 Fehlversuche in 15 Minuten, egal von welchem Gerät.
+// Erfolgreiche Anmeldungen zählen nicht mit.
+const kontoLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyGenerator: (req) => `konto:${String(req.body?.username || '').trim().toLowerCase()}`,
+  skipSuccessfulRequests: true,
+  message: { message: 'Zu viele Fehlversuche für diesen Benutzer — bitte 15 Minuten warten' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // POST /api/auth/login
-router.post('/login', loginLimiter, [
+router.post('/login', loginLimiter, kontoLimiter, [
   body('username').trim().notEmpty().withMessage('Benutzername erforderlich'),
   body('pin').isLength({ min: 4 }).withMessage('PIN muss mindestens 4 Zeichen haben')
 ], async (req, res) => {

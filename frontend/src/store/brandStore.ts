@@ -21,7 +21,6 @@ export interface BrandLogin {
   background: string | null;
   backgroundGradient: string;
   tagline: string;
-  showDemoHint: boolean;
 }
 
 export interface BrandFeatures {
@@ -59,7 +58,6 @@ const DEFAULTS: BrandSettings = {
     background: null,
     backgroundGradient: 'from-slate-900 via-slate-800 to-slate-900',
     tagline: 'Warenbestände aus SelectLine',
-    showDemoHint: true,
   },
   customCss: '',
   footer: { text: '', url: '' },

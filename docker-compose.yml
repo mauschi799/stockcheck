@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   mongodb:
     image: mongo:7
@@ -36,8 +34,10 @@ services:
       dockerfile: Dockerfile
     container_name: stockcheck-frontend
     restart: unless-stopped
+    # Mit FRONTEND_BIND=127.0.0.1 (in der .env) ist der Port nur auf dem Server selbst offen –
+    # sinnvoll, sobald Caddy davor läuft, dann geht alles nur noch über HTTPS.
     ports:
-      - "${FRONTEND_PORT:-3001}:80"
+      - "${FRONTEND_BIND:-0.0.0.0}:${FRONTEND_PORT:-3001}:80"
     depends_on:
       - backend
     networks:
