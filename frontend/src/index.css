@@ -132,3 +132,8 @@ html {
   * { -webkit-touch-callout: none; }
   input, textarea, [contenteditable] { -webkit-touch-callout: default; -webkit-user-select: text; user-select: text; }
 }
+
+/* iPhone/Safari zoomt beim Antippen in Felder mit Schrift unter 16px – danach liegen Buttons außerhalb des Bildes */
+@media (max-width: 767px) {
+  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }
+}

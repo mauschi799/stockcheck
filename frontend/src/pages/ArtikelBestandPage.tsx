@@ -6,7 +6,7 @@ import { stockApi, verkaufsscheinApi } from '../api';
 import { ArtikelBestand, Favorit, BestandPosition, BelegteSerie } from '../types';
 import { PageHeader, Card, Spinner, Button, AmpelBadge, EmptyState } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
-import { formatMenge, formatTime, cn } from '../utils';
+import { formatMenge, formatTime, formatEuro, cn } from '../utils';
 import { merkeZuletzt } from '../utils/zuletzt';
 
 export default function ArtikelBestandPage() {
@@ -143,6 +143,14 @@ export default function ArtikelBestandPage() {
           </div>
         ) : data && (
           <>
+            {/* Verkaufspreis aus SelectLine (brutto, Barverkauf) */}
+            <div className="flex items-baseline justify-between gap-3 px-4 py-3 rounded-xl bg-white border border-slate-200/80 shadow-sm">
+              <span className="text-sm text-slate-500">Verkaufspreis <span className="text-xs text-slate-400">inkl. MwSt.</span></span>
+              <span className="text-xl font-bold tabular-nums text-slate-900">
+                {data.artikel.preis != null ? formatEuro(data.artikel.preis) : <span className="text-sm font-normal text-slate-400">kein Preis hinterlegt</span>}
+              </span>
+            </div>
+
             {/* Summen */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <Kennzahl label="Verfügbar" wert={data.summe.verfuegbar} einheit={einheit} hervorheben />

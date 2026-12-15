@@ -5,6 +5,17 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.6.0] - 2026-12-15
+
+### Neu
+- Bestandsabfrage: Auf der Artikelseite steht jetzt der Verkaufspreis inkl. MwSt. aus SelectLine.
+
+### Behoben
+- Handy: Das Verkaufsschein-Formular war etwas breiter als der Bildschirm und ließ sich seitlich verschieben.
+- Handy: Die Speichern-Leiste bleibt einzeilig – „Speichern“ springt beim Prüfen der Adresse nicht mehr nach unten weg und liegt nicht mehr unter der Home-Leiste des iPhones.
+- iPhone/Safari: Beim Antippen eines Eingabefelds wird nicht mehr hineingezoomt.
+- Hinweisfenster (z. B. „Adresse bitte prüfen“) passen auf kleine Bildschirme, die Buttons bleiben erreichbar.
+
 ## [1.5.1] - 2026-12-14
 
 ### Geändert

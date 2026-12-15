@@ -416,7 +416,7 @@ export default function VerkaufsscheinFormPage() {
           </div>
         )}
 
-        <fieldset disabled={gesperrt} className="space-y-4">
+        <fieldset disabled={gesperrt} className="space-y-4 min-w-0">
           {/* Kunde */}
           <Card className="p-4 space-y-3">
             <h2 className="font-semibold text-slate-800 text-sm">Kunde</h2>
@@ -548,20 +548,19 @@ export default function VerkaufsscheinFormPage() {
 
         {!gesperrt && (
           // Speichern-Leiste bleibt am unteren Rand sichtbar (Tablet: nicht erst ans Ende scrollen)
-          <div className="sticky bottom-0 z-20 -mx-4 md:-mx-6 px-4 md:px-6 py-3 bg-white/95 backdrop-blur border-t border-slate-200 flex flex-wrap items-center gap-2">
-            <Button size="lg" onClick={absenden} loading={speichern.isPending || adressePruefen}>
-              {istNeu ? <><Printer className="w-4 h-4" />Speichern</> : <><PenLine className="w-4 h-4" />Änderungen speichern</>}
-            </Button>
-            {adressePruefen && <span className="text-xs text-slate-500">Adresse wird geprüft …</span>}
-            <span className="ml-auto order-last sm:order-none text-right">
-              <span className="block text-[11px] text-slate-500 leading-tight">Gesamtsumme</span>
-              <span className="text-lg font-bold tabular-nums">{formatEuro(gesamt)}</span>
+          <div className="sticky bottom-0 z-20 -mx-4 md:-mx-6 px-4 md:px-6 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-white/95 backdrop-blur border-t border-slate-200 flex items-center gap-2">
+            <span className="min-w-0 mr-auto">
+              <span className="block text-[11px] text-slate-500 leading-tight">{adressePruefen ? 'Adresse wird geprüft …' : 'Gesamtsumme'}</span>
+              <span className="text-lg font-bold tabular-nums whitespace-nowrap">{formatEuro(gesamt)}</span>
             </span>
             {!istNeu && !stornoFrage && (
-              <Button variant="outline" onClick={() => { storno.reset(); setStornoFrage(true); }}>
-                <Ban className="w-4 h-4" />Stornieren
+              <Button variant="outline" size="lg" onClick={() => { storno.reset(); setStornoFrage(true); }} aria-label="Stornieren" title="Stornieren">
+                <Ban className="w-4 h-4" /><span className="hidden sm:inline">Stornieren</span>
               </Button>
             )}
+            <Button size="lg" className="flex-shrink-0" onClick={absenden} loading={speichern.isPending || adressePruefen}>
+              {istNeu ? <><Printer className="w-4 h-4" />Speichern</> : <><PenLine className="w-4 h-4" /><span className="sm:hidden">Speichern</span><span className="hidden sm:inline">Änderungen speichern</span></>}
+            </Button>
           </div>
         )}
         {!gesperrt && !istNeu && stornoFrage && (

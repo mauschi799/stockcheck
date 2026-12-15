@@ -146,10 +146,10 @@ export function Modal({
   if (!isOpen) return null;
   const sizes = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-2xl', xl: 'max-w-4xl' };
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4" onClick={onClose}>
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
       <div
-        className={cn('relative bg-white rounded-2xl shadow-2xl w-full animate-slide-in', sizes[size])}
+        className={cn('relative bg-white rounded-2xl shadow-2xl w-full animate-slide-in flex flex-col max-h-[calc(100dvh-1.5rem)]', sizes[size])}
         onClick={e => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
@@ -158,7 +158,7 @@ export function Modal({
             <span className="text-lg leading-none">✕</span>
           </button>
         </div>
-        <div className="overflow-y-auto max-h-[80vh]">
+        <div className="overflow-y-auto min-h-0">
           {children}
         </div>
       </div>
