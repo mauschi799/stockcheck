@@ -44,6 +44,8 @@ const verkaufsscheinSchema = new mongoose.Schema({
   wunschtermin: { type: String, default: null },
   terminHinweis: { type: String, trim: true, default: '' },   // z. B. „vormittags“
   karton:     { type: Boolean, default: false },
+  aussteller: { type: Boolean, default: false },   // Ausstellungsstück
+  maengel:    { type: String, trim: true, default: '' },   // bekannte Mängel des Ausstellers
   notiz:      { type: String, trim: true, default: '' },
   storniert:  { type: Boolean, default: false },
   erstelltVon: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },

@@ -74,7 +74,10 @@ export default function VerkaufsscheinFormPage() {
   const [standardArt, setStandardArt] = useState<PositionArt>('abholung');
   const mitArt = (p: Pos): Pos => (p.typ === 'artikel' && !p.art ? { ...p, art: standardArt } : p);
   const [aufbau, setAufbau] = useState(false);
-  const [karton, setKarton] = useState(false);
+  // Standard: Ware im Karton. Aufbau oder Aussteller nimmt der Verkäufer bei Bedarf dazu.
+  const [karton, setKarton] = useState(true);
+  const [aussteller, setAussteller] = useState(false);
+  const [maengel, setMaengel] = useState('');
   const [notiz, setNotiz] = useState('');
   const [entfernungKm, setEntfernungKm] = useState<number | null>(null);
   const [wunschtermin, setWunschtermin] = useState('');
@@ -103,7 +106,7 @@ export default function VerkaufsscheinFormPage() {
       return { ...p, typ, key: neueKey(), sl: typ === 'artikel' && !!p.artikelnummer };
     });
     setPositionen(ps);
-    setAufbau(schein.aufbau); setKarton(schein.karton); setNotiz(schein.notiz || '');
+    setAufbau(schein.aufbau); setKarton(schein.karton); setAussteller(!!schein.aussteller); setMaengel(schein.maengel || ''); setNotiz(schein.notiz || '');
     setEntfernungKm(schein.entfernungKm ?? null);
     setWunschtermin(schein.wunschtermin || '');
     setTerminHinweis(schein.terminHinweis || '');
@@ -256,7 +259,7 @@ export default function VerkaufsscheinFormPage() {
   const speichern = useMutation({
     mutationFn: () => {
       const daten = {
-        kunde, aufbau, karton, notiz,
+        kunde, aufbau, karton, aussteller, maengel, notiz,
         entfernungKm: lieferung ? entfernungKm : null,
         wunschtermin: lieferung && wunschtermin ? wunschtermin : null,
         terminHinweis: lieferung ? terminHinweis : '',
@@ -412,6 +415,7 @@ export default function VerkaufsscheinFormPage() {
             {darfAendern && <Button size="sm" variant="outline" onClick={() => storno.mutate(true)} loading={storno.isPending}><RotateCcw className="w-4 h-4" />Wiederherstellen</Button>}
           </div>
         )}
+        {schein?.storniert && stornoFehler && <p className="text-sm text-red-600">{stornoFehler}</p>}
         {schein && !schein.storniert && schein.positionen.some(p => p.seriennummer) && (
           <AbgleichHinweis schein={schein} onNeu={() => qc.invalidateQueries({ queryKey: ['verkaufsschein', id] })} />
         )}
@@ -525,15 +529,28 @@ export default function VerkaufsscheinFormPage() {
 
           {/* Sonstiges */}
           <Card className="p-4 space-y-3">
-            <h2 className="font-semibold text-slate-800 text-sm">Sonstiges</h2>
+            <h2 className="font-semibold text-slate-800 text-sm">Zustand der Ware</h2>
             <div className="flex flex-wrap gap-4">
+              <Haken label="Karton" checked={karton} onChange={setKarton} />
               <Haken
                 label={`Aufbau${konfig ? ` (Pauschale ${formatEuro(konfig.aufbauPreis)})` : ''}`}
                 checked={aufbau}
-                onChange={setzeAufbau}
+                onChange={an => { setzeAufbau(an); if (an) setKarton(false); }}
               />
-              <Haken label="Karton" checked={karton} onChange={setKarton} />
+              <Haken label="Aussteller" checked={aussteller} onChange={an => { setAussteller(an); if (an) setKarton(false); }} />
             </div>
+            {aussteller && (
+              <Feld label="Bekannte Mängel / Gebrauchsspuren" hinweis="optional – leer lassen, dann zwei Leerzeilen zum Ausfüllen von Hand">
+                <textarea
+                  value={maengel}
+                  onChange={e => setMaengel(e.target.value)}
+                  rows={2}
+                  maxLength={500}
+                  placeholder="z. B. Kratzer am Deckel links, kleine Delle an der Seitenablage"
+                  className="w-full px-3 py-2.5 text-base sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-400"
+                />
+              </Feld>
+            )}
             <Feld label="Notiz" hinweis="erscheint auf dem Ausdruck">
               <textarea
                 value={notiz}
@@ -558,7 +575,7 @@ export default function VerkaufsscheinFormPage() {
               <span className="block text-[11px] text-slate-500 leading-tight">{adressePruefen ? 'Adresse wird geprüft …' : 'Gesamtsumme'}</span>
               <span className="text-lg font-bold tabular-nums whitespace-nowrap">{formatEuro(gesamt)}</span>
             </span>
-            {!istNeu && !stornoFrage && (
+            {!istNeu && (
               <Button variant="outline" size="lg" onClick={() => { storno.reset(); setStornoFrage(true); }} aria-label="Stornieren" title="Stornieren">
                 <Ban className="w-4 h-4" /><span className="hidden sm:inline">Stornieren</span>
               </Button>
@@ -568,21 +585,30 @@ export default function VerkaufsscheinFormPage() {
             </Button>
           </div>
         )}
-        {!gesperrt && !istNeu && stornoFrage && (
-          <div className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm">
-            <Ban className="w-5 h-5 flex-shrink-0" />
-            <span className="flex-1 min-w-[12rem]">
-              Verkaufsschein <strong>{schein?.nummer}</strong> wirklich stornieren? Er bleibt in der Liste und kann wiederhergestellt werden.
-            </span>
-            <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => setStornoFrage(false)} disabled={storno.isPending}>Abbrechen</Button>
-              <Button size="sm" variant="danger" onClick={() => storno.mutate(false)} loading={storno.isPending}>
+        {/* Rückfrage als Popup in der Bildschirmmitte – sichtbar, egal wie weit gescrollt ist */}
+        <Modal
+          isOpen={!gesperrt && !istNeu && stornoFrage}
+          onClose={() => { if (!storno.isPending) setStornoFrage(false); }}
+          title="Verkaufsschein stornieren?"
+          size="sm"
+        >
+          <div className="p-6 space-y-4">
+            <div className="flex items-start gap-3 text-sm text-slate-700">
+              <span className="w-10 h-10 rounded-full bg-red-50 text-red-600 flex items-center justify-center flex-shrink-0"><Ban className="w-5 h-5" /></span>
+              <p>
+                Verkaufsschein <strong>{schein?.nummer}</strong> wirklich stornieren?
+                Er bleibt in der Liste und kann wiederhergestellt werden.
+              </p>
+            </div>
+            {stornoFehler && <p className="px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700">{stornoFehler}</p>}
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+              <Button size="lg" variant="outline" onClick={() => setStornoFrage(false)} disabled={storno.isPending}>Abbrechen</Button>
+              <Button size="lg" variant="danger" onClick={() => storno.mutate(false)} loading={storno.isPending}>
                 <Ban className="w-4 h-4" />Ja, stornieren
               </Button>
             </div>
           </div>
-        )}
-        {stornoFehler && <p className="text-sm text-red-600">{stornoFehler}</p>}
+        </Modal>
       </div>
     </div>
   );

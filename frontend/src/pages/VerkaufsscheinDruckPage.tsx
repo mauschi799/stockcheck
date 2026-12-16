@@ -100,7 +100,8 @@ export default function VerkaufsscheinDruckPage() {
   ];
   const aktionen = [...new Set(s.positionen.map(p => p.aktion).filter((x): x is string => !!x))];
   const erstellt = new Date(s.createdAt);
-  const ja = (b: boolean) => (b ? 'ja' : 'nein');
+  // Zustand der Ware: Karton (Standard), Aufbau, Aussteller
+  const zustand = [s.karton && 'Karton', s.aufbau && 'Aufbau', s.aussteller && 'Aussteller'].filter((x): x is string => !!x);
 
   return (
     <div className="druck">
@@ -133,8 +134,9 @@ export default function VerkaufsscheinDruckPage() {
               <tr><td>Verkäufer</td><td>{s.erstelltVonName}</td></tr>
               <tr><td>Telefon</td><td>{s.kunde.telefon || '–'}</td></tr>
               <tr><td>E-Mail</td><td>{s.kunde.email || '–'}</td></tr>
-              <tr><td>Aufbau</td><td>{ja(s.aufbau)}</td></tr>
-              <tr><td>Karton</td><td>{ja(s.karton)}</td></tr>
+              <tr><td>Zustand</td><td>
+                {zustand.length ? zustand.map(z => <span key={z} className={z === 'Karton' ? 'zustand' : 'zustand betont'}>{z}</span>) : '–'}
+              </td></tr>
             </tbody></table>
           </div>
         </section>
@@ -151,12 +153,9 @@ export default function VerkaufsscheinDruckPage() {
                 <td>
                   <div>{p.bezeichnung}</div>
                   {p.aktion && <div className="klein aktion">Aktion {p.aktion}</div>}
-                  {(p.seriennummer || p.bemerkung) && (
-                    <div className="klein">
-                      {p.seriennummer && <>SN <strong>{p.seriennummer}</strong></>}
-                      {p.seriennummer && p.bemerkung && ' · '}
-                      {p.bemerkung}
-                    </div>
+                  {/* Nur die Seriennummer – Zusätze aus SelectLine (z. B. „BE - B-WARE“) gehören nicht auf den Ausdruck */}
+                  {p.seriennummer && (
+                    <div className="klein">SN <strong>{p.seriennummer}</strong></div>
                   )}
                   {p.typ === 'lieferung' && s.entfernungKm != null && (
                     <div className="klein">Entfernung ca. {s.entfernungKm.toLocaleString('de-DE', { maximumFractionDigits: 0 })} km</div>
@@ -197,6 +196,27 @@ export default function VerkaufsscheinDruckPage() {
           <p className="hinweis"><strong>Aktionspreis{aktionen.length > 1 ? 'e' : ''} {aktionen.join(', ')}:</strong> Kasse bitte die Preise laut Verkaufsschein übernehmen.</p>
         )}
 
+        {s.aussteller && (
+          <section className="ausstellerhinweis">
+            <h3>Ausstellungsstück – gekauft wie gesehen</h3>
+            <p>
+              Der Kunde wurde darauf hingewiesen, dass es sich um ein Ausstellungsstück handelt, und hat das Gerät vor dem Kauf
+              besichtigt. Vorhandene Gebrauchsspuren wie Kratzer, Dellen, Verfärbungen oder Macken sind ihm bekannt und im Kaufpreis
+              berücksichtigt. Für diese bekannten Mängel ist eine spätere Reklamation ausgeschlossen. Die gesetzlichen Rechte bei
+              sonstigen, beim Kauf nicht erkennbaren Mängeln bleiben unberührt.
+            </p>
+            <div className="maengel">Bekannte Mängel / Gebrauchsspuren:</div>
+            {/* Im Tool eingetragen → Text; sonst zwei Leerzeilen zum Ausfüllen mit Kugelschreiber */}
+            {s.maengel?.trim()
+              ? <div className="maengeltext">{s.maengel}</div>
+              : <><div className="schreiblinie" /><div className="schreiblinie" /></>}
+            <div className="unterschriften">
+              <div><div className="schreiblinie" /><div className="unter">Ort, Datum</div></div>
+              <div><div className="schreiblinie" /><div className="unter">Unterschrift Kunde</div></div>
+            </div>
+          </section>
+        )}
+
         <section className="stationen">
           {stationen.map(t => (
             <div key={t} className="station">
@@ -232,6 +252,8 @@ const DRUCK_CSS = `
   table { border-collapse: collapse; width: 100%; }
   .r { text-align: right; white-space: nowrap; }
   .klein { font-size: 9pt; margin-top: .4mm; }
+  .zustand { display: inline-block; margin: 0 1.5mm .5mm 0; padding: .2mm 1.8mm; border: .3mm solid #94a3b8; border-radius: 1mm; font-weight: 600; }
+  .zustand.betont { border-color: #0f172a; background: #0f172a; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
   header { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 3mm; border-bottom: 1.5px solid #1d3c8f; }
   .logo { max-height: 14mm; max-width: 75mm; object-fit: contain; }
@@ -261,6 +283,16 @@ const DRUCK_CSS = `
   .aktion { font-weight: 700; }
   .hinweis { margin: 5mm 0 0; font-size: 10.5pt; line-height: 1.4; }
   .hinweis.grau { background: #f1f5f9; border-radius: 2mm; padding: 3mm 4mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  .ausstellerhinweis { margin-top: 6mm; border: 1.3px solid #000; border-radius: 2mm; padding: 3mm 4mm; font-size: 9.5pt; line-height: 1.4; break-inside: avoid; }
+  .ausstellerhinweis h3 { margin: 0 0 1.5mm; font-size: 11pt; font-weight: 700; }
+  .ausstellerhinweis p { margin: 0; }
+  .ausstellerhinweis .maengel { margin-top: 3mm; font-weight: 700; }
+  .ausstellerhinweis .maengeltext { margin-top: 1mm; white-space: pre-line; font-size: 10.5pt; padding-bottom: 1.5mm; border-bottom: 1px solid #64748b; }
+  .ausstellerhinweis .schreiblinie { border-bottom: 1px solid #64748b; height: 7mm; }
+  .ausstellerhinweis .unterschriften { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8mm; margin-top: 2mm; }
+  .ausstellerhinweis .unterschriften .schreiblinie { height: 10mm; }
+  .ausstellerhinweis .unter { font-size: 7.5pt; color: #64748b; padding-top: .5mm; }
 
   .stationen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; margin-top: 9mm; }
   .station { border: 1px solid #94a3b8; border-radius: 2mm; padding: 2.5mm 3mm; min-height: 21mm; display: flex; flex-direction: column; justify-content: space-between; }

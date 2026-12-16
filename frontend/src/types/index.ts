@@ -137,6 +137,8 @@ export interface Verkaufsschein {
   positionen: VerkaufsPosition[];
   aufbau: boolean;
   karton: boolean;
+  aussteller: boolean;
+  maengel?: string;
   notiz: string;
   entfernungKm?: number | null;
   wunschtermin?: string | null;   // JJJJ-MM-TT

@@ -3,7 +3,21 @@
 Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unter
 **Einstellungen → Application** und zeigt dort, was ein verfügbares Update ändert.
 
-Format: `## [1.7.2] - 2026-12-16
+Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
+
+## [1.7.3] - 2026-12-16
+
+### Geändert
+- Verkaufsschein-Ausdruck: Bei Seriennummern wird nur noch die Nummer gedruckt, ohne Zusätze aus SelectLine wie „BE - B-WARE“. In Stockcheck selbst bleiben die Zusätze beim Erfassen sichtbar.
+- Verkaufsschein: Neuer Bereich „Zustand der Ware“ mit Karton, Aufbau und Aussteller. Karton ist bei neuen Verkaufsscheinen vorausgewählt; wer Aufbau oder Aussteller ankreuzt, nimmt den Karton-Haken automatisch weg.
+- Ausdruck: Statt „Aufbau ja/nein“ und „Karton ja/nein“ steht dort jetzt „Zustand“ mit einer Markierung. Aufbau und Aussteller sind dunkel hervorgehoben.
+- Ausdruck bei Ausstellern: Hinweis „Ausstellungsstück – gekauft wie gesehen“ (bekannte Gebrauchsspuren sind im Preis berücksichtigt und später nicht reklamierbar), ein eigenes Unterschriftsfeld für den Kunden und die bekannten Mängel.
+- Verkaufsschein: Bei Ausstellern lassen sich die bekannten Mängel schon beim Anlegen eintragen. Bleibt das Feld leer, stehen auf dem Ausdruck zwei Leerzeilen zum Ausfüllen von Hand.
+
+### Behoben
+- Stornieren: Die Rückfrage erscheint jetzt als Fenster in der Bildschirmmitte statt ganz unten auf der Seite, wo man sie leicht übersehen hat.
+
+## [1.7.2] - 2026-12-16
 
 ### Geändert
 - Aktion XXL MEGASALE: Die Napoleon-Modelle, die in der Aktionsliste als Aussteller markiert sind, zeigen keinen Aktionspreis mehr. Reduziert sind dort nur die Ausstellungsstücke, die von Hand ausgezeichnet werden.

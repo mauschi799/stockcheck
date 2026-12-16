@@ -85,6 +85,8 @@ function pruefe(body, vorherTermin = null) {
       kunde, positionen,
       aufbau: !!body.aufbau || positionen.some(p => p.typ === 'aufbau'),
       karton: !!body.karton,
+      aussteller: !!body.aussteller,
+      maengel: body.aussteller ? text(body.maengel, 500) : '',
       notiz: text(body.notiz, 1000),
       wunschtermin,
       terminHinweis: geliefert ? text(body.terminHinweis, 80) : '',
