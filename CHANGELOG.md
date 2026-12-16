@@ -3,7 +3,12 @@
 Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unter
 **Einstellungen → Application** und zeigt dort, was ein verfügbares Update ändert.
 
-Format: `## [1.7.0] - 2026-12-16
+Format: `## [1.7.1] - 2026-12-16
+
+### Behoben
+- Die 20 % auf Grillzubehör von Camp Chef und All'Grill werden sofort angezeigt, auch während der Artikelabgleich noch läuft.
+
+## [1.7.0] - 2026-12-16
 
 ### Neu
 - Preisaktion XXL MEGASALE (16.12.–20.12.2026): Für die Aktionsgrills gelten in Stockcheck die Aktionspreise aus der Aktionsliste. Der Normalpreis steht rot hinterlegt und durchgestrichen daneben, der Aktionspreis grün hervorgehoben.

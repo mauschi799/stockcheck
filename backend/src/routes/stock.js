@@ -9,6 +9,17 @@ const artikelIndex = require('../services/artikelIndex');
 const aktionen = require('../services/aktionen');
 const fuzzy = require('../services/fuzzySearch');
 
+// Stammdaten für Aktionsrabatte: Artikelgruppe und Hersteller bevorzugt live aus SelectLine,
+// sonst aus dem Artikelindex
+const stammFuer = (nr, artikel) => {
+  const st = artikelIndex.stamm(nr) || {};
+  return {
+    ...st, artikelnummer: nr,
+    gruppeNr: artikel?.gruppeNr ?? st.gruppeNr ?? null,
+    hersteller: artikel?.hersteller ?? st.hersteller ?? null,
+  };
+};
+
 const router = express.Router();
 router.use(auth);
 
@@ -57,9 +68,9 @@ const kurzbestand = async (user, nr) => {
     const serien = s.some(l => l.positionen?.some(p => p.seriennummer));
     const preis = artikel?.preis ?? null;
     return { bestand: summe(s, 'bestand'), verfuegbar: summe(s, 'verfuegbar'), lagerAnzahl: s.length, serien,
-      preis, aktion: aktionen.preisFuer(nr, preis, artikelIndex.stamm(nr) || artikel) };
+      preis, aktion: aktionen.preisFuer(nr, preis, stammFuer(nr, artikel)) };
   } catch {
-    return { bestand: null, verfuegbar: null, lagerAnzahl: null, fehler: true, aktion: aktionen.preisFuer(nr, null, artikelIndex.stamm(nr)) };
+    return { bestand: null, verfuegbar: null, lagerAnzahl: null, fehler: true, aktion: aktionen.preisFuer(nr, null, stammFuer(nr, null)) };
   }
 };
 
@@ -113,7 +124,7 @@ router.get('/article/:nr', async (req, res) => {
       kennzahlen: eingeschraenkt ? {} : { produktion: kz.produktion ?? null, gesperrt: kz.gesperrt ?? null },
       eingeschraenkt,
       // Aktionspreis (nur in Stockcheck), solange eine Aktion läuft
-      aktion: aktionen.preisFuer(artikel.artikelnummer || req.params.nr, artikel.preis ?? null, artikelIndex.stamm(artikel.artikelnummer || req.params.nr) || artikel),
+      aktion: aktionen.preisFuer(artikel.artikelnummer || req.params.nr, artikel.preis ?? null, stammFuer(artikel.artikelnummer || req.params.nr, artikel)),
       abgerufenAm: data.abgerufenAm,
       demo: sl.isDemo(),
       // Rohdaten nur für Administratoren: zum Prüfen der Feldzuordnung
