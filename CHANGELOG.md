@@ -3,7 +3,12 @@
 Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unter
 **Einstellungen → Application** und zeigt dort, was ein verfügbares Update ändert.
 
-Format: `## [1.7.1] - 2026-12-16
+Format: `## [1.7.2] - 2026-12-16
+
+### Geändert
+- Aktion XXL MEGASALE: Die Napoleon-Modelle, die in der Aktionsliste als Aussteller markiert sind, zeigen keinen Aktionspreis mehr. Reduziert sind dort nur die Ausstellungsstücke, die von Hand ausgezeichnet werden.
+
+## [1.7.1] - 2026-12-16
 
 ### Behoben
 - Die 20 % auf Grillzubehör von Camp Chef und All'Grill werden sofort angezeigt, auch während der Artikelabgleich noch läuft.

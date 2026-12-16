@@ -1,6 +1,7 @@
 // Aus „Bengel XXL MEGASALE.xlsx“ übernommen (Spalten „UVP (brutto)“ = Streichpreis, „Angebot“ = Aktionspreis).
 // Diese Preise gelten nur in Stockcheck, in SelectLine bleiben die normalen Preise.
 module.exports = [
+  // Nicht enthalten: die 9 Napoleon-Modelle mit Vermerk „AUSSTELLER“ (nur Ausstellungsstücke reduziert, werden von Hand ausgezeichnet).
   {"artikelnummer": "F425SIBPGT", "hersteller": "Napoleon", "bezeichnung": "Freestyle 425 SIB", "streichpreis": 849.0, "aktionspreis": 600.0},
   {"artikelnummer": "F365SIBPGT", "hersteller": "Napoleon", "bezeichnung": "Freestyle 365 SIB", "streichpreis": 679.0, "aktionspreis": 540.0},
   {"artikelnummer": "F365DSIBPGT", "hersteller": "Napoleon", "bezeichnung": "Freestyle 365 DSIB", "streichpreis": 699.0, "aktionspreis": 480.0},
@@ -52,16 +53,7 @@ module.exports = [
   {"artikelnummer": "55", "hersteller": "Schneider Metall", "bezeichnung": "Feuerstelle 65", "streichpreis": 235.0, "aktionspreis": 170.0},
   {"artikelnummer": "57", "hersteller": "Schneider Metall", "bezeichnung": "Feuerstelle 85", "streichpreis": 415.0, "aktionspreis": 300.0},
   {"artikelnummer": "F365PGT", "hersteller": "Napoleon", "bezeichnung": "Freestyle 365", "streichpreis": 499.0, "aktionspreis": 390.0},
-  {"artikelnummer": "RPS525RSIBPK-2", "hersteller": "Napoleon", "bezeichnung": "Rogue PRO-S 525", "streichpreis": 1549.0, "aktionspreis": 1200.0},
-  {"artikelnummer": "F24DFTPK-DE", "hersteller": "Napoleon", "bezeichnung": "Freestyle 24 Plancha", "streichpreis": 599.0, "aktionspreis": 499.0},
-  {"artikelnummer": "FP425DSIBPK", "hersteller": "Napoleon", "bezeichnung": "Freestyle PRO 425", "streichpreis": 849.0, "aktionspreis": 720.0},
-  {"artikelnummer": "FP365DSIBPK", "hersteller": "Napoleon", "bezeichnung": "Freestyle PRO 365", "streichpreis": 699.0, "aktionspreis": 580.0},
   {"artikelnummer": "RXT425SIBPSS-1", "hersteller": "Napoleon", "bezeichnung": "Rogue XT 425 SIB", "streichpreis": 1099.0, "aktionspreis": 600.0},
-  {"artikelnummer": "F425DPK-1-DE", "hersteller": "Napoleon", "bezeichnung": "Freestyle 425", "streichpreis": 599.0, "aktionspreis": 510.0},
-  {"artikelnummer": "RPS525RSIBPSS-2", "hersteller": "Napoleon", "bezeichnung": "Rogue PRO-S 525 Edelstahl", "streichpreis": 1699.0, "aktionspreis": 1299.0},
-  {"artikelnummer": "P500VXRSIBPSS-DE", "hersteller": "Napoleon", "bezeichnung": "Prestige 500 Connected", "streichpreis": 2499.0, "aktionspreis": 2100.0},
   {"artikelnummer": "PRO500RSIBPSS-3", "hersteller": "Napoleon", "bezeichnung": "Prestige PRO 500", "streichpreis": 2999.0, "aktionspreis": 2400.0},
-  {"artikelnummer": "P500VXRSIBPK-PHM", "hersteller": "Napoleon", "bezeichnung": "Prestige 500 Phantom", "streichpreis": 2999.0, "aktionspreis": 2350.0},
   {"artikelnummer": "F425PGT", "hersteller": "Napoleon", "bezeichnung": "Freestyle 425", "streichpreis": 599.0, "aktionspreis": 299.0},
-  {"artikelnummer": "F425DSIBPK-PHM", "hersteller": "Napoleon", "bezeichnung": "Freestyle 425 Phantom", "streichpreis": 599.0, "aktionspreis": 299.0},
 ];
