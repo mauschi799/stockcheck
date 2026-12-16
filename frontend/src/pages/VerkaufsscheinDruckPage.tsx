@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { verkaufsscheinApi } from '../api';
 import { Verkaufsschein } from '../types';
@@ -17,6 +17,9 @@ const BLATT_BREITE_PX = 210 * PX_JE_MM;
 
 export default function VerkaufsscheinDruckPage() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
+  // Als eigener Tab geöffnet → Tab schließen; im selben Fenster (Home-Bildschirm-App) → zurück zum Verkaufsschein
+  const schliessen = () => { if (window.opener) window.close(); else navigate(`/verkaufsscheine/${id}`); };
   const settings = useBrandStore(s => s.settings);
   const [params] = useSearchParams();
   const vorschau = params.get('vorschau') === '1';
@@ -78,7 +81,7 @@ export default function VerkaufsscheinDruckPage() {
     return () => { aktiv = false; clearTimeout(t); };
   }, [s, vorschau, passeAn]);
 
-  if (error) return <p style={{ padding: 24 }}>Verkaufsschein nicht gefunden.</p>;
+  if (error) return <p style={{ padding: 24 }}>Verkaufsschein nicht gefunden. <button onClick={() => navigate('/verkaufsscheine')}>Zur Liste</button></p>;
   if (!s) return <p style={{ padding: 24 }}>Wird geladen …</p>;
 
   // Adresse: nur ausgefüllte Zeilen
@@ -103,7 +106,7 @@ export default function VerkaufsscheinDruckPage() {
       <style>{DRUCK_CSS}</style>
       <div className="aktionen">
         <button onClick={() => window.print()}>Drucken</button>
-        <button onClick={() => window.close()}>Schließen</button>
+        <button onClick={schliessen}>{window.opener ? 'Schließen' : 'Zurück'}</button>
       </div>
 
       <div className="blatt" style={{ '--bz': bildschirm } as React.CSSProperties}>

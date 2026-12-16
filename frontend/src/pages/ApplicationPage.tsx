@@ -66,7 +66,7 @@ export default function ApplicationPage() {
     <div>
       <PageHeader title="Application" subtitle="Version, Systemstatus & Updates" />
 
-      <div className="p-6 space-y-4 max-w-2xl">
+      <div className="p-4 sm:p-6 space-y-4 max-w-2xl">
         {/* Version & Systemstatus */}
         <Card className="p-5">
           <h2 className="font-semibold text-slate-800 mb-3 flex items-center gap-2">

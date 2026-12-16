@@ -3,7 +3,22 @@
 Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unter
 **Einstellungen → Application** und zeigt dort, was ein verfügbares Update ändert.
 
-Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
+Format: `## [1.6.1] - 2026-12-16
+
+### Behoben
+- Handy: In der Verkaufsschein-Liste stehen Kundenname und Liefertermin jetzt untereinander – der Name ist bei Lieferungen nicht mehr verdeckt.
+- Handy: Abholung / Lieferung / Mitnahme passen in die Artikelzeile, die Artikelbezeichnung bekommt eine eigene, volle Zeile.
+- iPhone/iPad als App vom Home-Bildschirm: „Drucken“ öffnet den Verkaufsschein im selben Fenster statt in Safari (dort war man nicht angemeldet). „Zurück“ führt wieder zum Verkaufsschein.
+- „Lieferpreis bitte festlegen“ erscheint nur noch, wenn wirklich kein Preis eingetragen ist.
+
+### Geändert
+- Seitenkopf auf dem Handy kompakter, lange Artikelnamen brechen sauber um.
+- Hinweistexte (z. B. „Suchbegriff eingeben …“) sind auf schmalen Bildschirmen mittig und stoßen nicht mehr an den Rand.
+- „Neuer Verkaufsschein“ heißt auf dem Handy kurz „Neu“.
+- PIN ändern: „Antippen zum Eingeben“ statt „Klicken“.
+- Das Menü lässt sich mit der Esc-Taste schließen (iPad-Tastatur, Rechner).
+
+## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
 ## [1.6.0] - 2026-12-15
 

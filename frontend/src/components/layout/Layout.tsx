@@ -17,6 +17,13 @@ export default function Layout() {
 
   // Drawer bei Seitenwechsel automatisch schließen (Tablet/Handy)
   useEffect(() => { setMobileNavOpen(false); }, [location.pathname]);
+  // Menü mit Esc schließen (Tastatur am iPad oder Rechner)
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileNavOpen(false); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [mobileNavOpen]);
 
   const logoutMutation = useMutation({
     mutationFn: authApi.logout,

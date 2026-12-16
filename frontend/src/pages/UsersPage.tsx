@@ -284,7 +284,7 @@ export default function UsersPage() {
         title={editingUser ? 'Benutzer bearbeiten' : 'Neuer Benutzer'}
         size="md"
       >
-        <div className="p-6 space-y-4">
+        <div className="p-4 sm:p-6 space-y-4">
           {/* Name */}
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">Name *</label>

@@ -5,7 +5,7 @@ import { Plus, Search, ClipboardList, Printer, Truck, CalendarDays, X } from 'lu
 import { verkaufsscheinApi } from '../api';
 import { Verkaufsschein } from '../types';
 import { PageHeader, Card, Spinner, Button, EmptyState } from '../components/ui';
-import { formatDate, formatEuro, formatTermin, cn } from '../utils';
+import { formatDate, formatEuro, formatTermin, cn, oeffneDruck } from '../utils';
 
 const ANSICHTEN = [
   { id: 'alle', label: 'Alle' },
@@ -52,7 +52,7 @@ export default function VerkaufsscheinListePage() {
       <PageHeader
         title="Verkaufsscheine"
         subtitle={data ? `${data.gesamt} Verkaufsschein${data.gesamt === 1 ? '' : 'e'}` : undefined}
-        actions={<Button onClick={() => navigate('/verkaufsscheine/neu')}><Plus className="w-4 h-4" />Neuer Verkaufsschein</Button>}
+        actions={<Button onClick={() => navigate('/verkaufsscheine/neu')}><Plus className="w-4 h-4" /><span className="sm:hidden">Neu</span><span className="hidden sm:inline">Neuer Verkaufsschein</span></Button>}
       />
       <div className="p-4 md:p-6 space-y-4 max-w-4xl mx-auto">
         <div className="relative">
@@ -114,7 +114,7 @@ export default function VerkaufsscheinListePage() {
                   onClick={() => navigate(`/verkaufsscheine/${s._id}`)}
                   className={cn('flex items-center gap-3 px-4 py-3 min-h-[64px] hover:bg-slate-50 active:bg-orange-50 cursor-pointer', s.storniert && 'opacity-60')}
                 >
-                  <div className="font-mono text-xs text-slate-500 w-[4.5rem] flex-shrink-0">{s.nummer}</div>
+                  <div className="hidden sm:block font-mono text-xs text-slate-500 w-[4.5rem] flex-shrink-0">{s.nummer}</div>
                   <div className="flex-1 min-w-0">
                     <div className="font-medium text-slate-900 truncate">
                       <span className={cn(s.storniert && 'line-through')}>{s.kunde.name}</span>
@@ -127,7 +127,13 @@ export default function VerkaufsscheinListePage() {
                         <span className="ml-2 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">teilweise verkauft</span>
                       )}
                     </div>
+                    {lieferung && s.wunschtermin && (
+                      <div className="sm:hidden inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded-md text-[11px] bg-sky-50 text-sky-700">
+                        <Truck className="w-3 h-3" />{formatTermin(s.wunschtermin)}
+                      </div>
+                    )}
                     <div className="text-xs text-slate-500 truncate">
+                      <span className="sm:hidden font-mono">{s.nummer} · </span>
                       {s.positionen.map(p => p.bezeichnung).join(', ')}
                       {sn.length > 0 && <span className="font-mono"> · SN {sn.join(', ')}</span>}
                     </div>
@@ -135,7 +141,7 @@ export default function VerkaufsscheinListePage() {
                   {lieferung && (
                     <span
                       title={s.wunschtermin ? `Lieferung, Wunschtermin ${formatTermin(s.wunschtermin)}` : 'Lieferung ohne Wunschtermin'}
-                      className={cn('inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs whitespace-nowrap flex-shrink-0',
+                      className={cn('items-center gap-1 px-2 py-1 rounded-lg text-xs whitespace-nowrap flex-shrink-0', s.wunschtermin ? 'hidden sm:inline-flex' : 'inline-flex',
                         s.wunschtermin ? 'bg-sky-50 text-sky-700' : 'text-slate-400')}
                     >
                       <Truck className="w-3.5 h-3.5" />
@@ -147,8 +153,8 @@ export default function VerkaufsscheinListePage() {
                     <div className="text-[11px] text-slate-400">{formatDate(s.datum)}<span className="hidden sm:inline"> · {s.erstelltVonName}</span></div>
                   </div>
                   <button
-                    onClick={e => { e.stopPropagation(); window.open(`/verkaufsscheine/${s._id}/druck`, '_blank'); }}
-                    className="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-orange-50 text-slate-400 hover:text-orange-600"
+                    onClick={e => { e.stopPropagation(); oeffneDruck(s._id, navigate); }}
+                    className="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-lg hover:bg-orange-50 text-slate-400 hover:text-orange-600"
                     title="Drucken"
                   >
                     <Printer className="w-4 h-4" />

@@ -45,7 +45,7 @@ export default function AuditPage() {
       />
 
       {/* Filters */}
-      <div className="px-6 py-3 border-b border-slate-200 bg-white flex items-center gap-3">
+      <div className="px-4 sm:px-6 py-3 border-b border-slate-200 bg-white flex flex-wrap items-center gap-3">
         <Filter className="w-4 h-4 text-slate-400" />
         <select
           value={aktion}
@@ -61,7 +61,7 @@ export default function AuditPage() {
         )}
       </div>
 
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         <Card>
           {isError ? (
             <div className="py-12 flex flex-col items-center gap-4">

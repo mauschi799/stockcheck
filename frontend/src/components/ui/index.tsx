@@ -65,12 +65,12 @@ export function PageHeader({
   title, subtitle, actions
 }: { title: string; subtitle?: string; actions?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white sticky top-0 z-10">
-      <div>
-        <h1 className="text-lg font-bold text-slate-900">{title}</h1>
-        {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
+    <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-200 bg-white sticky top-0 z-10">
+      <div className="min-w-0">
+        <h1 className="text-base sm:text-lg font-bold text-slate-900 break-words leading-snug">{title}</h1>
+        {subtitle && <p className="text-xs sm:text-sm text-slate-500 break-words">{subtitle}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
+      {actions && <div className="flex items-center gap-2 flex-shrink-0">{actions}</div>}
     </div>
   );
 }
@@ -78,7 +78,7 @@ export function PageHeader({
 // Empty State
 export function EmptyState({ message, icon: Icon }: { message: string; icon?: any }) {
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-slate-400">
+    <div className="flex flex-col items-center justify-center py-16 px-6 text-center text-slate-400">
       {Icon && <Icon className="w-10 h-10 mb-3 opacity-40" />}
       <p className="text-sm">{message}</p>
     </div>

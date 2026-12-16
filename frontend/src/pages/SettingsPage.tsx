@@ -79,7 +79,7 @@ export default function SettingsPage() {
           ))}
         </div>
         <span className="text-xs text-slate-400">
-          {value.length > 0 ? `${value.length} Zeichen` : 'Klicken zum Eingeben'}
+          {value.length > 0 ? `${value.length} Zeichen` : 'Antippen zum Eingeben'}
         </span>
         {fieldKey === 'confirm' && pinMismatch && (
           <AlertCircle className="w-4 h-4 text-red-500 ml-auto" />
@@ -95,7 +95,7 @@ export default function SettingsPage() {
     <div>
       <PageHeader title="Mein Konto" subtitle="Konto & Sicherheit" />
 
-      <div className="p-6 space-y-4 max-w-2xl">
+      <div className="p-4 sm:p-6 space-y-4 max-w-2xl">
         {/* Profile Info */}
         <Card className="p-5">
           <h2 className="font-semibold text-slate-800 mb-4 flex items-center gap-2">

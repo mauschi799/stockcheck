@@ -13,7 +13,7 @@ import { PageHeader, Card, Spinner, Button, Input, Modal } from '../components/u
 import { useAuthStore } from '../store/authStore';
 import LieferterminWahl from '../components/LieferterminWahl';
 import { fruehesterLiefertag, istLiefertag } from '../utils/liefertage';
-import { cn, formatDate, formatEuro, formatTermin, parseEuro, ART_LABELS, LIEFERZEIT_STANDARD } from '../utils';
+import { cn, formatDate, formatEuro, formatTermin, parseEuro, ART_LABELS, LIEFERZEIT_STANDARD, oeffneDruck } from '../utils';
 
 const LEERER_KUNDE: Kunde = { name: '', zusatz: '', strasse: '', plzOrt: '', telefon: '', email: '' };
 const EMAIL_RX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -328,7 +328,7 @@ export default function VerkaufsscheinFormPage() {
     speichern.mutate();
   };
 
-  const drucken = () => window.open(`/verkaufsscheine/${id}/druck`, '_blank');
+  const drucken = () => { if (id) oeffneDruck(id, navigate); };
 
   const setzeKunde = (k: keyof Kunde) => (e: React.ChangeEvent<HTMLInputElement>) => {
     setKunde(v => ({ ...v, [k]: e.target.value }));
@@ -647,12 +647,12 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
 
   return (
     <div className="rounded-xl border border-slate-200 p-3 space-y-3">
-      <div className="flex items-start gap-3">
-        <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-500 text-xs font-semibold flex items-center justify-center flex-shrink-0 mt-1.5">{nr}</span>
-        <div className="flex-1 grid grid-cols-1 sm:grid-cols-[9rem_1fr_5rem] gap-2">
+      <div className="flex items-start gap-2 sm:gap-3">
+        <span className="hidden sm:flex w-6 h-6 rounded-full bg-slate-100 text-slate-500 text-xs font-semibold items-center justify-center flex-shrink-0 mt-1.5">{nr}</span>
+        <div className="flex-1 min-w-0 grid grid-cols-[1fr_6.5rem] sm:grid-cols-[9rem_1fr_5rem] gap-2">
           <Input value={pos.artikelnummer} onChange={e => onChange({ artikelnummer: e.target.value })} placeholder="Artikel-Nr." readOnly={pos.sl || pos.typ === 'lieferung'} className={cn('font-mono text-xs', (pos.sl || pos.typ === 'lieferung') && 'bg-slate-50 text-slate-500')} />
-          <Input value={pos.bezeichnung} onChange={e => onChange({ bezeichnung: e.target.value })} placeholder="Bezeichnung" />
-          <div className="flex items-center gap-1">
+          <div className="col-span-2 order-3 sm:col-span-1 sm:order-none"><Input value={pos.bezeichnung} onChange={e => onChange({ bezeichnung: e.target.value })} placeholder="Bezeichnung" title={pos.bezeichnung} /></div>
+          <div className="flex items-center gap-1 order-2 sm:order-none">
             <Input
               type="number" inputMode="decimal" min={1} step="any" value={pos.menge}
               onChange={e => onChange({ menge: Number(e.target.value) || 1 })}
@@ -669,7 +669,7 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
       </div>
 
       {istSerie && (
-        <div className="ml-9 space-y-1.5">
+        <div className="sm:ml-9 space-y-1.5">
           <div className="flex items-center gap-2">
             <Barcode className="w-4 h-4 text-slate-400 flex-shrink-0" />
             {manuell || snUnbekannt || !data ? (
@@ -717,21 +717,21 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
       )}
 
       {/* Abholung / Lieferung / Mitnahme – wie "bitte ankreuzen" auf dem Formular */}
-      <div className="ml-9 flex flex-wrap items-start justify-between gap-3">
+      <div className="sm:ml-9 flex flex-wrap items-start justify-between gap-3">
       {!istWare ? (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-600">
           {pos.typ === 'lieferung' ? <><Truck className="w-3.5 h-3.5" />Lieferpauschale</> : <><Wrench className="w-3.5 h-3.5" />Aufbaupauschale</>}
         </span>
       ) : (
-      <div>
-        <div className={cn('inline-flex rounded-xl border p-0.5 bg-slate-50', artFehler ? 'border-red-400' : 'border-slate-200')}>
+      <div className="w-full sm:w-auto">
+        <div className={cn('flex sm:inline-flex rounded-xl border p-0.5 bg-slate-50', artFehler ? 'border-red-400' : 'border-slate-200')}>
           {ARTEN.map(a => (
             <button
               key={a}
               type="button"
               onClick={() => onChange({ art: a })}
               className={cn(
-                'min-h-[40px] px-4 text-sm font-medium rounded-lg transition-colors',
+                'flex-1 sm:flex-none min-h-[44px] sm:min-h-[40px] px-2 sm:px-4 text-sm font-medium rounded-lg transition-colors',
                 pos.art === a ? 'bg-orange-500 text-white shadow-sm' : 'text-slate-600 hover:bg-white'
               )}
             >
@@ -801,7 +801,7 @@ function PreisFeld({ pos, onChange, gesperrt }: { pos: Pos; onChange: (teil: Par
       ) : pos.preisSelectLine !== null ? (
         <p className="text-[11px] text-slate-400 mt-1">{pos.typ === 'aufbau' ? 'Aufbaupauschale' : 'Preis aus SelectLine'}, inkl. MwSt.</p>
       ) : pos.typ === 'lieferung' ? (
-        <p className="text-[11px] text-amber-700 mt-1">Lieferpreis bitte festlegen</p>
+        !pos.einzelpreis ? <p className="text-[11px] text-amber-700 mt-1">Lieferpreis bitte festlegen</p> : null
       ) : pos.sl ? (
         <p className="text-[11px] text-slate-400 mt-1">kein Preis in SelectLine</p>
       ) : null}

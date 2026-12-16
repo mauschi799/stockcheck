@@ -76,3 +76,12 @@ export const formatTermin = (t: string) => {
   const d = new Date(`${t}T12:00:00`);
   return isNaN(d.getTime()) ? t : d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
 };
+
+// Druckansicht öffnen: im Browser als neuer Tab. Als App vom Home-Bildschirm (iPhone/iPad)
+// würde ein neuer Tab in Safari ohne Anmeldung landen – dort im selben Fenster öffnen.
+export const istHomeBildschirmApp = () =>
+  (navigator as any).standalone === true || !!window.matchMedia?.('(display-mode: standalone)').matches;
+export const oeffneDruck = (id: string, navigate: (to: string) => void) => {
+  const url = `/verkaufsscheine/${id}/druck`;
+  if (istHomeBildschirmApp() || !window.open(url, '_blank')) navigate(url);
+};
