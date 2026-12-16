@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Star, RefreshCw, ChevronRight, Trash2 } from 'lucide-react';
 import { stockApi } from '../api';
 import { Favorit, Kurzbestand } from '../types';
-import { PageHeader, Card, EmptyState, Spinner, Button, AmpelBadge } from '../components/ui';
+import { PageHeader, Card, EmptyState, Spinner, Button, AmpelBadge, AktionsPreis } from '../components/ui';
 import { formatMenge } from '../utils';
 
 type Eintrag = Favorit & Kurzbestand;
@@ -55,6 +55,7 @@ export default function MerklistePage() {
                     <div className="flex-1 min-w-0">
                       <div className="font-medium text-slate-900 truncate">{e.bezeichnung || e.artikelnummer}</div>
                       <div className="text-xs text-slate-500 font-mono">{e.artikelnummer}</div>
+                      {e.aktion && <AktionsPreis streichpreis={e.aktion.streichpreis} preis={e.aktion.preis} groesse="sm" className="mt-1 !justify-start" />}
                     </div>
                     <div className="text-right flex-shrink-0">
                       {e.fehler ? (

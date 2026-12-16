@@ -20,7 +20,9 @@ const positionSchema = new mongoose.Schema({
   typ:           { type: String, enum: TYPEN, default: 'artikel' },
   art:           { type: String, enum: [...ARTEN, null], default: null },  // nur bei Ware: wie sie zum Kunden kommt
   einzelpreis:   { type: Number, default: null, min: 0 },   // brutto, vom Verkäufer überschreibbar
-  preisSelectLine: { type: Number, default: null },          // Brutto-VK aus SelectLine zum Zeitpunkt der Erfassung
+  preisSelectLine: { type: Number, default: null },          // Brutto-VK aus SelectLine zum Zeitpunkt der Erfassung (bei Aktion: Aktionspreis)
+  streichpreis:  { type: Number, default: null },            // Aktion: durchgestrichener Normalpreis
+  aktion:        { type: String, default: null },            // Aktion: Name, z. B. „XXL MEGASALE“
 }, { _id: false });
 
 const verkaufsscheinSchema = new mongoose.Schema({

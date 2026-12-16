@@ -98,6 +98,7 @@ export default function VerkaufsscheinDruckPage() {
     ...(arten.has('abholung') || arten.has('mitgenommen') ? ['Abgeholt'] : []),
     ...(geliefert ? ['Geliefert'] : []),
   ];
+  const aktionen = [...new Set(s.positionen.map(p => p.aktion).filter((x): x is string => !!x))];
   const erstellt = new Date(s.createdAt);
   const ja = (b: boolean) => (b ? 'ja' : 'nein');
 
@@ -149,6 +150,7 @@ export default function VerkaufsscheinDruckPage() {
                 <td className="nr">{p.artikelnummer}</td>
                 <td>
                   <div>{p.bezeichnung}</div>
+                  {p.aktion && <div className="klein aktion">Aktion {p.aktion}</div>}
                   {(p.seriennummer || p.bemerkung) && (
                     <div className="klein">
                       {p.seriennummer && <>SN <strong>{p.seriennummer}</strong></>}
@@ -165,7 +167,10 @@ export default function VerkaufsscheinDruckPage() {
                 <td className="r">
                   {p.einzelpreis !== null && p.einzelpreis !== undefined ? (
                     <>
-                      <div>{euro(p.einzelpreis * p.menge)}</div>
+                      {p.aktion && p.streichpreis != null && p.streichpreis > p.einzelpreis && (
+                        <div className="streich">{euro(p.streichpreis * p.menge)}</div>
+                      )}
+                      <div className={p.aktion && p.streichpreis != null && p.streichpreis > p.einzelpreis ? 'aktionspreis' : undefined}>{euro(p.einzelpreis * p.menge)}</div>
                       {p.menge !== 1 && <div className="klein">à {euro(p.einzelpreis)}</div>}
                     </>
                   ) : ''}
@@ -188,6 +193,9 @@ export default function VerkaufsscheinDruckPage() {
           </p>
         )}
         {s.notiz && <p className="hinweis"><strong>Notiz:</strong> {s.notiz}</p>}
+        {aktionen.length > 0 && (
+          <p className="hinweis"><strong>Aktionspreis{aktionen.length > 1 ? 'e' : ''} {aktionen.join(', ')}:</strong> Kasse bitte die Preise laut Verkaufsschein übernehmen.</p>
+        )}
 
         <section className="stationen">
           {stationen.map(t => (
@@ -248,6 +256,9 @@ const DRUCK_CSS = `
   .liste td.nr { word-break: break-all; font-size: 9.5pt; }
   .liste tr.summe td { border-bottom: none; border-top: 1px solid #000; padding-top: 2mm; font-weight: 700; font-size: 11.5pt; }
 
+  .streich { font-size: 9pt; color: #b91c1c; text-decoration: line-through; }
+  .aktionspreis { font-weight: 700; }
+  .aktion { font-weight: 700; }
   .hinweis { margin: 5mm 0 0; font-size: 10.5pt; line-height: 1.4; }
   .hinweis.grau { background: #f1f5f9; border-radius: 2mm; padding: 3mm 4mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 

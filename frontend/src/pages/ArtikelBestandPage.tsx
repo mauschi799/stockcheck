@@ -4,9 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, RefreshCw, Star, AlertTriangle, Info, Code, Warehouse, Search, Barcode, Tag, MapPin, ClipboardList } from 'lucide-react';
 import { stockApi, verkaufsscheinApi } from '../api';
 import { ArtikelBestand, Favorit, BestandPosition, BelegteSerie } from '../types';
-import { PageHeader, Card, Spinner, Button, AmpelBadge, EmptyState } from '../components/ui';
+import { PageHeader, Card, Spinner, Button, AmpelBadge, EmptyState, AktionsPreis } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
-import { formatMenge, formatTime, formatEuro, cn } from '../utils';
+import { formatMenge, formatTime, formatEuro, formatDate, cn } from '../utils';
 import { merkeZuletzt } from '../utils/zuletzt';
 
 export default function ArtikelBestandPage() {
@@ -144,12 +144,25 @@ export default function ArtikelBestandPage() {
         ) : data && (
           <>
             {/* Verkaufspreis aus SelectLine (brutto, Barverkauf) */}
+            {data.aktion ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-xl bg-white border border-green-200 shadow-sm">
+                <span className="text-sm text-slate-500">
+                  <span className="inline-flex items-center gap-1 mr-1.5 px-1.5 py-0.5 rounded bg-orange-500 text-white text-[11px] font-bold uppercase tracking-wide">
+                    <Tag className="w-3 h-3" />{data.aktion.name}
+                  </span>
+                  {data.aktion.rabattProzent ? `${data.aktion.rabattProzent} % auf den Kassenpreis` : 'Aktionspreis'} · bis {formatDate(data.aktion.bis)}
+                  <span className="block text-xs text-slate-400">inkl. MwSt. – gilt nur in Stockcheck, Kasse bitte anpassen</span>
+                </span>
+                <AktionsPreis streichpreis={data.aktion.streichpreis} preis={data.aktion.preis} groesse="lg" />
+              </div>
+            ) : (
             <div className="flex items-baseline justify-between gap-3 px-4 py-3 rounded-xl bg-white border border-slate-200/80 shadow-sm">
               <span className="text-sm text-slate-500">Verkaufspreis <span className="text-xs text-slate-400">inkl. MwSt.</span></span>
               <span className="text-xl font-bold tabular-nums text-slate-900">
                 {data.artikel.preis != null ? formatEuro(data.artikel.preis) : <span className="text-sm font-normal text-slate-400">kein Preis hinterlegt</span>}
               </span>
             </div>
+            )}
 
             {/* Summen */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

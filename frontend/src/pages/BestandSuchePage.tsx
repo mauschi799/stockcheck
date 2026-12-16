@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Search, PackageSearch, ChevronRight, AlertTriangle, Info, X, Sparkles, History } from 'lucide-react';
+import { Search, PackageSearch, ChevronRight, AlertTriangle, Info, X, Sparkles, History, Tag } from 'lucide-react';
 import { stockApi } from '../api';
 import { Suchtreffer } from '../types';
-import { PageHeader, Card, EmptyState, Spinner, AmpelBadge } from '../components/ui';
+import { PageHeader, Card, EmptyState, Spinner, AmpelBadge, AktionsPreis } from '../components/ui';
 import { formatMenge } from '../utils';
 import { useAuthStore } from '../store/authStore';
 import { ladeZuletzt, leereZuletzt, ZuletztArtikel } from '../utils/zuletzt';
@@ -46,6 +46,9 @@ export default function BestandSuchePage() {
     retry: 0,
   });
 
+  const { data: aktionInfo } = useQuery<{ aktion: { name: string; bis: string } | null }>({
+    queryKey: ['aktion-info'], queryFn: stockApi.aktionInfo, staleTime: 10 * 60_000,
+  });
   const fehler = (error as any)?.response?.data?.message || (error ? 'Suche fehlgeschlagen' : null);
   const treffer = data?.treffer || [];
 
@@ -80,6 +83,14 @@ export default function BestandSuchePage() {
             </button>
           )}
         </div>
+
+        {aktionInfo?.aktion && suche.length < 2 && (
+          <Link to="/aktion" className="flex items-center gap-3 px-4 py-3 rounded-xl bg-green-50 border border-green-200 text-green-800 hover:bg-green-100 active:bg-green-100">
+            <Tag className="w-5 h-5 flex-shrink-0" />
+            <span className="flex-1 text-sm"><strong>Aktion {aktionInfo.aktion.name}</strong> läuft – alle Artikel der Aktionsliste ansehen</span>
+            <ChevronRight className="w-4 h-4 flex-shrink-0" />
+          </Link>
+        )}
 
         {data?.demo && (
           <div className="flex items-start gap-2 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-800">
@@ -165,6 +176,7 @@ export default function BestandSuchePage() {
                       <div className="text-xs text-slate-500 font-mono truncate">
                         {a.artikelnummer}{a.zusatz ? <span className="font-sans"> · {a.zusatz}</span> : null}
                       </div>
+                      {a.aktion && <AktionsPreis streichpreis={a.aktion.streichpreis} preis={a.aktion.preis} groesse="sm" className="mt-1 !justify-start" />}
                     </div>
                     <div className="text-right flex-shrink-0">
                       {a.fehler ? (

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
-import { PackageSearch, Search, Star, Users, ScrollText, Settings, LogOut, Paintbrush, Terminal, Menu, X, ChevronDown, Info, Database, ClipboardList } from 'lucide-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { PackageSearch, Search, Star, Users, ScrollText, Settings, LogOut, Paintbrush, Terminal, Menu, X, ChevronDown, Info, Database, ClipboardList, Tag } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { useBrandStore } from '../../store/brandStore';
-import { authApi } from '../../api';
+import { authApi, stockApi } from '../../api';
 import { ROLE_LABELS, cn } from '../../utils';
 
 export default function Layout() {
@@ -31,6 +31,10 @@ export default function Layout() {
   });
 
   const isAdmin = hasRole('administrator');
+  // Menüpunkt AKTION nur, solange eine Preisaktion läuft
+  const { data: aktionInfo } = useQuery<{ aktion: { name: string } | null }>({
+    queryKey: ['aktion-info'], queryFn: stockApi.aktionInfo, staleTime: 10 * 60_000, refetchInterval: 30 * 60_000,
+  });
 
   type NavItem = { to: string; label: string; icon: any };
   // `standalone` = flacher Link ohne eigene Gruppen-Überschrift (z.B. Audit-Log,
@@ -44,6 +48,7 @@ export default function Layout() {
       items: [
         { to: '/bestand', label: 'Bestandsabfrage', icon: Search },
         { to: '/merkliste', label: 'Merkliste', icon: Star },
+        ...(aktionInfo?.aktion ? [{ to: '/aktion', label: 'AKTION', icon: Tag }] : []),
       ]
     },
     {

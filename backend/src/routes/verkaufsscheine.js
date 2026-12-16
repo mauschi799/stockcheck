@@ -46,6 +46,8 @@ function pruefe(body, vorherTermin = null) {
       art: Verkaufsschein.ARTEN.includes(p.art) ? p.art : null,
       einzelpreis: preis(p.einzelpreis),
       preisSelectLine: preis(p.preisSelectLine),
+      streichpreis: preis(p.streichpreis),
+      aktion: text(p.aktion, 60) || null,
     }))
     .filter(p => p.bezeichnung || p.artikelnummer)
     .map(p => ({ ...p, bezeichnung: p.bezeichnung || p.artikelnummer, art: p.typ === 'artikel' ? p.art : null }));

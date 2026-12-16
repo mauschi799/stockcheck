@@ -6,6 +6,8 @@ const User = require('../models/User');
 const { auth, requireRole } = require('../middleware/auth');
 const sl = require('../services/selectlineService');
 const artikelIndex = require('../services/artikelIndex');
+const aktionen = require('../services/aktionen');
+const fuzzy = require('../services/fuzzySearch');
 
 const router = express.Router();
 router.use(auth);
@@ -53,9 +55,11 @@ const kurzbestand = async (user, nr) => {
     merkeLager(lager);
     const s = sichtbar(user, lager);
     const serien = s.some(l => l.positionen?.some(p => p.seriennummer));
-    return { bestand: summe(s, 'bestand'), verfuegbar: summe(s, 'verfuegbar'), lagerAnzahl: s.length, serien };
+    const preis = artikel?.preis ?? null;
+    return { bestand: summe(s, 'bestand'), verfuegbar: summe(s, 'verfuegbar'), lagerAnzahl: s.length, serien,
+      preis, aktion: aktionen.preisFuer(nr, preis, artikelIndex.stamm(nr) || artikel) };
   } catch {
-    return { bestand: null, verfuegbar: null, lagerAnzahl: null, fehler: true };
+    return { bestand: null, verfuegbar: null, lagerAnzahl: null, fehler: true, aktion: aktionen.preisFuer(nr, null, artikelIndex.stamm(nr)) };
   }
 };
 
@@ -108,11 +112,43 @@ router.get('/article/:nr', async (req, res) => {
       // Weitere Kennzahlen vom Artikel (gelten über alle Lager)
       kennzahlen: eingeschraenkt ? {} : { produktion: kz.produktion ?? null, gesperrt: kz.gesperrt ?? null },
       eingeschraenkt,
+      // Aktionspreis (nur in Stockcheck), solange eine Aktion läuft
+      aktion: aktionen.preisFuer(artikel.artikelnummer || req.params.nr, artikel.preis ?? null, artikelIndex.stamm(artikel.artikelnummer || req.params.nr) || artikel),
       abgerufenAm: data.abgerufenAm,
       demo: sl.isDemo(),
       // Rohdaten nur für Administratoren: zum Prüfen der Feldzuordnung
       ...(istAdmin && { rohdaten: { artikel: _raw || null, bestaende: data.raw } }),
     });
+  } catch (err) { fehler(res, err); }
+});
+
+// GET /api/stock/aktion/info – läuft gerade eine Aktion?
+router.get('/aktion/info', (req, res) => {
+  res.json({ aktion: aktionen.info(aktionen.aktiv()) });
+});
+
+// GET /api/stock/aktion?q=... – nur die Artikel aus der Aktionsliste (mit Bestand und Preis).
+// Pauschal reduziertes Zubehör gehört nicht dazu, es zeigt den Aktionspreis nur am Artikel.
+router.get('/aktion', async (req, res) => {
+  const a = aktionen.aktiv();
+  if (!a) return res.json({ aktion: null, treffer: [], gesamt: 0 });
+  const term = String(req.query.q || '').trim();
+  try {
+    let liste = a.artikel.map(x => {
+      const st = artikelIndex.stamm(x.artikelnummer);
+      return { artikelnummer: x.artikelnummer, bezeichnung: st?.bezeichnung || x.bezeichnung, zusatz: st?.zusatz || null,
+        einheit: st?.einheit || 'Stk', ean: st?.ean || null, marke: x.hersteller || null };
+    });
+    const gesamt = liste.length;
+    if (term) {
+      // Suche nur unter den Aktionsartikeln (fehlertolerant wie die normale Suche; Marke mit durchsuchen)
+      const idx = fuzzy.buildIndex(liste.map(x => ({ ...x, zusatz: [x.zusatz, x.marke].filter(Boolean).join(' ') || null })));
+      const nrn = new Set(fuzzy.search(idx, term, { limit: 200 }).treffer.map(t => t.artikel.artikelnummer));
+      liste = liste.filter(x => nrn.has(x.artikelnummer));
+    }
+    liste.sort((x, y) => String(x.marke).localeCompare(String(y.marke), 'de') || x.bezeichnung.localeCompare(y.bezeichnung, 'de'));
+    const bestaende = await mapLimit(liste, 6, x => kurzbestand(req.user, x.artikelnummer));
+    res.json({ aktion: aktionen.info(a), treffer: liste.map((x, i) => ({ ...x, ...bestaende[i] })), gesamt, demo: sl.isDemo() });
   } catch (err) { fehler(res, err); }
 });
 

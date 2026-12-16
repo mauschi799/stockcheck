@@ -72,6 +72,9 @@ export const stockApi = {
     api.get('/stock/favoriten', { params: mitBestand ? undefined : { ohneBestand: 1 }, timeout: 60000 }).then(r => r.data),
   favoritHinzu: (artikelnummer: string, bezeichnung: string) =>
     api.post('/stock/favoriten', { artikelnummer, bezeichnung }).then(r => r.data),
+  aktionInfo: () => api.get('/stock/aktion/info').then(r => r.data),
+  aktion: (q: string) =>
+    api.get('/stock/aktion', { params: { q: q || undefined }, timeout: 90000 }).then(r => r.data),
   favoritEntfernen: (nr: string) => api.delete(`/stock/favoriten/${encodeURIComponent(nr)}`).then(r => r.data),
 };
 

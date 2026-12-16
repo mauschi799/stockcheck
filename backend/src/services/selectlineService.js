@@ -137,6 +137,8 @@ const mapArticle = (a) => ({
   einheit:       pick(a, ['QuantityUnit', 'Unit', 'BaseUnit', 'Einheit']) || 'Stk',
   ean:           pick(a, ['EuropeanArticleNumber', 'EAN', 'Ean', 'EanCode', 'Barcode', 'GTIN']) || null,
   gruppe:        pick(a, ['ArticleGroupLabel', 'ArticleGroupName', 'ArticleGroup', 'ArticleGroupNumber', 'Warengruppe']) ?? null,
+  gruppeNr:      pick(a, ['ArticleGroupNumber']) ?? null,
+  hersteller:    pick(a, ['ManufacturerSupplierNumber']) ?? null,
   // Manche API-Versionen liefern den Gesamtbestand direkt am Artikel mit
   bestandArtikel: num(pick(a, ['Stock', 'StockAmount', 'StockQuantity', 'Bestand', 'TotalStock'])),
   inaktiv:       a?.Inactive === true || a?.IsInactive === true || a?.Inaktiv === true,
@@ -605,7 +607,7 @@ const demo = (() => {
     '30130': 1.95, '30140': 24.90, '40002': 3.99, '40010': 29.95, '50002': 12.90, '50020': 45.00, '50030': 52.00,
     '50040': 58.00, '60010': 9.99, '60020': 3.49, '70001': 199.00,
     'RPS425RSIBPSS-2': 1449.00, 'RXT525SIBPSS-1': 1199.00, 'PRO665RSIBPSS-3': 2399.00,
-    '109110': 80.00, '108110': 29.00, '108130': 49.00, '108150': 79.00,
+    '9885': 19.95, '109110': 80.00, '108110': 29.00, '108130': 49.00, '108150': 79.00,
   };
   const ARTIKEL = [
     ['10011', 'Propangas 11 kg Füllung', 'Stk', '4006381333931'],
@@ -636,6 +638,7 @@ const demo = (() => {
     ['RPS425RSIBPSS-2', 'Rogue PRO-S 425 RSIB Edelstahl', 'Stk', null],
     ['RXT525SIBPSS-1', 'Rogue XT 525 SIB Edelstahl', 'Stk', null],
     ['PRO665RSIBPSS-3', 'Prestige PRO 665 RSIB Edelstahl', 'Stk', null],
+    ['9885', 'Allgrill Grillschaufel, 41,5 cm', 'Stk', null],
     ['109110', 'Aufbaupauschale', 'Stk', null],
     ['108110', 'Lieferpauschale BBQ', 'Stk', null],
     ['108130', 'Lieferpauschale BBQ', 'Stk', null],
@@ -643,6 +646,7 @@ const demo = (() => {
     ['108199', 'Lieferpauschale BBQ', 'Stk', null],
   ].map(([artikelnummer, bezeichnung, einheit, ean]) => ({
     artikelnummer, bezeichnung, zusatz: null, einheit, ean, gruppe: null, bestandArtikel: null, inaktiv: false,
+    gruppeNr: artikelnummer === '9885' ? '402' : null, hersteller: artikelnummer === '9885' ? '71610' : null,
     // Netto-VK wie in SelectLine, brutto = netto × 1,19
     ...mapPreis({ SalesPrice: DEMO_BRUTTO[artikelnummer] != null ? DEMO_BRUTTO[artikelnummer] / 1.19 : null }),
   }));

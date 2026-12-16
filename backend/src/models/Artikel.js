@@ -9,6 +9,8 @@ const artikelSchema = new mongoose.Schema({
   einheit:       { type: String, default: 'Stk' },
   ean:           { type: String, default: null },
   gruppe:        { type: String, default: null },
+  gruppeNr:      { type: String, default: null },   // Artikelgruppe (Nummer), z. B. 402 Grills Zubehör
+  hersteller:    { type: String, default: null },   // Herstellerlieferant (Lieferantennummer)
   inaktiv:       { type: Boolean, default: false },
   abgeglichenAm: { type: Date, default: Date.now },
 }, { timestamps: false, versionKey: false });

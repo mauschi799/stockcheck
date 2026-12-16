@@ -6,10 +6,10 @@ import {
 } from 'lucide-react';
 import { stockApi, verkaufsscheinApi } from '../api';
 import {
-  AdressPruefung, ArtikelBestand, BelegteSerie, Kunde, LieferungWeiter, LieferzoneArtikel, LieferzoneErgebnis, PositionArt, Suchtreffer, Verkaufsschein,
+  AdressPruefung, AktionPreis, ArtikelBestand, BelegteSerie, Kunde, LieferungWeiter, LieferzoneArtikel, LieferzoneErgebnis, PositionArt, Suchtreffer, Verkaufsschein,
   VerkaufsKonfig, VerkaufsPosition,
 } from '../types';
-import { PageHeader, Card, Spinner, Button, Input, Modal } from '../components/ui';
+import { PageHeader, Card, Spinner, Button, Input, Modal, AktionsPreis } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
 import LieferterminWahl from '../components/LieferterminWahl';
 import { fruehesterLiefertag, istLiefertag } from '../utils/liefertage';
@@ -24,11 +24,16 @@ type Pos = Omit<VerkaufsPosition, 'typ'> & { typ: NonNullable<VerkaufsPosition['
 let keyZaehler = 0;
 const neueKey = () => `p${++keyZaehler}`;
 
-const ausArtikel = (a: { artikelnummer: string; bezeichnung: string; einheit?: string | null; preis?: number | null }): Pos => ({
-  key: neueKey(), sl: !!a.artikelnummer, artikelnummer: a.artikelnummer, bezeichnung: a.bezeichnung, einheit: a.einheit || 'Stk',
-  seriennummer: null, lagerNr: null, lagerName: null, bemerkung: null, menge: 1, typ: 'artikel', art: null,
-  einzelpreis: a.preis ?? null, preisSelectLine: a.preis ?? null,
-});
+// Läuft eine Preisaktion für den Artikel, gilt der Aktionspreis (Normalpreis als Streichpreis)
+const ausArtikel = (a: { artikelnummer: string; bezeichnung: string; einheit?: string | null; preis?: number | null }, aktion?: AktionPreis | null): Pos => {
+  const preis = aktion ? aktion.preis : a.preis ?? null;
+  return {
+    key: neueKey(), sl: !!a.artikelnummer, artikelnummer: a.artikelnummer, bezeichnung: a.bezeichnung, einheit: a.einheit || 'Stk',
+    seriennummer: null, lagerNr: null, lagerName: null, bemerkung: null, menge: 1, typ: 'artikel', art: null,
+    einzelpreis: preis, preisSelectLine: preis,
+    streichpreis: aktion?.streichpreis ?? null, aktion: aktion?.name ?? null,
+  };
+};
 
 // Lieferposition aus einer Lieferzone (Artikel 108110 / 108130 / 108150)
 const lieferPos = (z: LieferzoneArtikel, key = neueKey()): Pos => ({
@@ -118,7 +123,7 @@ export default function VerkaufsscheinFormPage() {
     const lager = params.get('lager');
     qc.fetchQuery<ArtikelBestand>({ queryKey: ['stock-article', nr], queryFn: () => stockApi.article(nr) })
       .then(d => {
-        const p = ausArtikel(d.artikel);
+        const p = ausArtikel(d.artikel, d.aktion);
         if (sn) {
           const l = d.lager.find(x => x.positionen.some(q => q.seriennummer === sn) && (!lager || x.lagerNr === lager));
           const q = l?.positionen.find(x => x.seriennummer === sn);
@@ -629,10 +634,13 @@ function PositionZeile({ nr, pos, belegt, doppeltImFormular, artFehler, onChange
   const [manuell, setManuell] = useState(false);
 
   // Preis aus SelectLine übernehmen, sobald der Artikel geladen ist (nur wenn noch keiner bekannt ist)
-  const slPreis = data?.artikel.preis ?? null;
+  const slPreis = data?.aktion?.preis ?? data?.artikel.preis ?? null;
   useEffect(() => {
     if (!pos.sl || slPreis === null || pos.preisSelectLine !== null) return;
-    onChange({ preisSelectLine: slPreis, ...(pos.einzelpreis === null && { einzelpreis: slPreis }) });
+    onChange({
+      preisSelectLine: slPreis, ...(pos.einzelpreis === null && { einzelpreis: slPreis }),
+      ...(data?.aktion && { streichpreis: data.aktion.streichpreis, aktion: data.aktion.name }),
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slPreis, pos.sl, pos.preisSelectLine]);
   const snUnbekannt = !!pos.seriennummer && !!data && !verfuegbareSerien.some(s => s.seriennummer === pos.seriennummer);
@@ -758,7 +766,7 @@ function PreisFeld({ pos, onChange, gesperrt }: { pos: Pos; onChange: (teil: Par
   const wert = parseEuro(text);
   const ungueltig = wert === undefined;
   const geaendert = pos.preisSelectLine !== null && pos.einzelpreis !== null && Math.abs(pos.einzelpreis - pos.preisSelectLine) >= 0.005;
-  const quelle = 'SelectLine';
+  const quelle = pos.aktion ? `Aktionspreis ${pos.aktion}` : 'SelectLine';
 
   return (
     <div className="text-right">
@@ -798,6 +806,11 @@ function PreisFeld({ pos, onChange, gesperrt }: { pos: Pos; onChange: (teil: Par
               className="ml-2 underline hover:text-amber-900">zurücksetzen</button>
           )}
         </p>
+      ) : pos.aktion && pos.streichpreis != null && pos.preisSelectLine !== null ? (
+        <div className="mt-1 flex flex-col items-end gap-0.5">
+          <AktionsPreis streichpreis={pos.streichpreis} preis={pos.preisSelectLine} groesse="sm" />
+          <p className="text-[11px] text-green-700">Aktionspreis {pos.aktion}, inkl. MwSt.</p>
+        </div>
       ) : pos.preisSelectLine !== null ? (
         <p className="text-[11px] text-slate-400 mt-1">{pos.typ === 'aufbau' ? 'Aufbaupauschale' : 'Preis aus SelectLine'}, inkl. MwSt.</p>
       ) : pos.typ === 'lieferung' ? (
@@ -821,7 +834,7 @@ function ArtikelHinzufuegen({ onAdd, leer }: { onAdd: (p: Pos) => void; leer: bo
     staleTime: 30_000,
   });
 
-  const hinzu = (t: Suchtreffer) => { onAdd(ausArtikel(t)); setEingabe(''); setQ(''); };
+  const hinzu = (t: Suchtreffer) => { onAdd(ausArtikel(t, t.aktion)); setEingabe(''); setQ(''); };
 
   return (
     <div className="space-y-2">

@@ -165,3 +165,18 @@ export function Modal({
     </div>
   );
 }
+
+// Aktionspreis: Streichpreis rot hinterlegt und durchgestrichen, gültiger Preis grün hervorgehoben
+export function AktionsPreis({ streichpreis, preis, groesse = 'md', className }: {
+  streichpreis: number; preis: number; groesse?: 'sm' | 'md' | 'lg'; className?: string;
+}) {
+  const euro = (n: number) => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+  return (
+    <span className={cn('inline-flex flex-wrap items-center justify-end gap-1.5 tabular-nums', className)}>
+      <s className={cn('rounded-md bg-red-50 text-red-600 decoration-red-400/80 decoration-1 border border-red-100',
+        groesse === 'lg' ? 'px-2 py-0.5 text-sm' : 'px-1.5 py-0.5 text-xs')}>{euro(streichpreis)}</s>
+      <span className={cn('rounded-md bg-green-50 text-green-700 font-bold border border-green-200',
+        groesse === 'lg' ? 'px-2.5 py-1 text-lg' : groesse === 'md' ? 'px-2 py-0.5 text-sm' : 'px-1.5 py-0.5 text-xs')}>{euro(preis)}</span>
+    </span>
+  );
+}

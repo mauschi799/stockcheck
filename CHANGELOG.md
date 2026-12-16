@@ -3,7 +3,19 @@
 Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unter
 **Einstellungen → Application** und zeigt dort, was ein verfügbares Update ändert.
 
-Format: `## [1.6.1] - 2026-12-16
+Format: `## [1.7.0] - 2026-12-16
+
+### Neu
+- Preisaktion XXL MEGASALE (16.12.–20.12.2026): Für die Aktionsgrills gelten in Stockcheck die Aktionspreise aus der Aktionsliste. Der Normalpreis steht rot hinterlegt und durchgestrichen daneben, der Aktionspreis grün hervorgehoben.
+- 20 % nur auf Grillzubehör der Lieferanten Camp Chef (The Old Com) und All'Grill (BMS Burger). Zubehör anderer Lieferanten und Grills sind nicht reduziert. Der Kassenpreis erscheint als Streichpreis, der reduzierte Preis grün als gültiger Preis.
+- Neuer Menüpunkt „AKTION“ (nur während der Aktion): zeigt alle Artikel aus der Aktionsliste mit Aktionspreis und Bestand. Die Suche dort sucht nur unter diesen Artikeln. Das pauschal reduzierte Zubehör erscheint dort nicht, zeigt seinen Aktionspreis aber überall sonst.
+- Hinweis auf die laufende Aktion in der Bestandsabfrage.
+- Verkaufsschein: Aktionsartikel bekommen automatisch den Aktionspreis. Auf dem Ausdruck stehen Streichpreis, Aktionspreis und ein Hinweis für die Kasse, die Preise laut Verkaufsschein zu übernehmen.
+
+### Geändert
+- Die Aktionspreise gelten nur in Stockcheck; in SelectLine bleiben die normalen Preise unverändert.
+
+## [1.6.1] - 2026-12-16
 
 ### Behoben
 - Handy: In der Verkaufsschein-Liste stehen Kundenname und Liefertermin jetzt untereinander – der Name ist bei Lieferungen nicht mehr verdeckt.

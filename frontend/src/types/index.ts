@@ -30,12 +30,27 @@ export interface Artikel {
   mwst?: number | null;
 }
 
+// Preisaktion (nur in Stockcheck): Streichpreis + gültiger Aktionspreis, brutto
+export interface AktionPreis {
+  id: string;
+  name: string;
+  von: string;
+  bis: string;
+  streichpreis: number;
+  preis: number;
+  rabattProzent?: number;
+  regel?: string;
+}
+export interface AktionInfo { id: string; name: string; von: string; bis: string }
+
 export interface Kurzbestand {
   bestand: number | null;
   verfuegbar: number | null;
   lagerAnzahl: number | null;
   serien?: boolean;
   fehler?: boolean;
+  preis?: number | null;
+  aktion?: AktionPreis | null;
 }
 
 export type Suchtreffer = Artikel & Kurzbestand;
@@ -68,6 +83,7 @@ export interface ArtikelBestand {
   summe: { bestand: number | null; reserviert: number | null; bestellt: number | null; gepackt: number | null; verfuegbar: number | null };
   kennzahlen: { produktion?: number | null; gesperrt?: number | null };
   eingeschraenkt: boolean;
+  aktion?: AktionPreis | null;
   abgerufenAm: string;
   demo: boolean;
   rohdaten?: { artikel: any; bestaende: any[] };
@@ -99,7 +115,9 @@ export interface VerkaufsPosition {
   typ?: PositionTyp;
   art: PositionArt | null;
   einzelpreis: number | null;      // brutto, vom Verkäufer überschreibbar
-  preisSelectLine: number | null;  // Brutto-VK aus SelectLine bei Erfassung
+  preisSelectLine: number | null;  // Brutto-VK aus SelectLine bei Erfassung (bei Aktion: Aktionspreis)
+  streichpreis?: number | null;    // Aktion: Normalpreis (durchgestrichen)
+  aktion?: string | null;          // Aktion: Name
 }
 
 export interface Kunde {

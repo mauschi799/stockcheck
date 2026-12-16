@@ -6,6 +6,7 @@ import Layout from './components/layout/Layout';
 import BestandSuchePage from './pages/BestandSuchePage';
 import ArtikelBestandPage from './pages/ArtikelBestandPage';
 import MerklistePage from './pages/MerklistePage';
+import AktionPage from './pages/AktionPage';
 import UsersPage from './pages/UsersPage';
 import AuditPage from './pages/AuditPage';
 import SettingsPage from './pages/SettingsPage';
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="bestand" element={<BestandSuchePage />} />
           <Route path="bestand/:nr" element={<ArtikelBestandPage />} />
           <Route path="merkliste" element={<MerklistePage />} />
+          <Route path="aktion" element={<AktionPage />} />
           <Route path="verkaufsscheine" element={<VerkaufsscheinListePage />} />
           <Route path="verkaufsscheine/neu" element={<VerkaufsscheinFormPage key="neu" />} />
           <Route path="verkaufsscheine/:id" element={<VerkaufsscheinFormPage />} />

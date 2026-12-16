@@ -14,6 +14,7 @@ const fuzzy = require('./fuzzySearch');
 const SYNC_HOURS = Math.max(1, parseFloat(process.env.ARTIKEL_SYNC_STUNDEN || '1'));
 
 let _index = [];        // vorbereiteter Suchindex
+let _stamm = new Map(); // Artikelnummer → Stammdaten (für Aktionspreise)
 let _count = 0;
 let _laeuft = null;     // laufender Abgleich { gestartetAm, geladen }
 let _timer = null;
@@ -21,6 +22,7 @@ let _timer = null;
 const loadFromDb = async () => {
   const docs = await Artikel.find({ inaktiv: { $ne: true } }).lean();
   _index = fuzzy.buildIndex(docs);
+  _stamm = new Map(docs.map(d => [d.artikelnummer, d]));
   _count = docs.length;
   return _count;
 };
@@ -46,6 +48,7 @@ const sync = async (ausgeloestVon = 'automatisch') => {
             update: { $set: {
               bezeichnung: a.bezeichnung || '', zusatz: a.zusatz || null, einheit: a.einheit || 'Stk',
               ean: a.ean || null, gruppe: a.gruppe != null ? String(a.gruppe) : null,
+              gruppeNr: a.gruppeNr != null ? String(a.gruppeNr) : null, hersteller: a.hersteller ? String(a.hersteller) : null,
               inaktiv: !!a.inaktiv, abgeglichenAm: jetzt,
             } },
             upsert: true,
@@ -119,10 +122,15 @@ const init = async () => {
   console.log(`[Index] ${n} Artikel aus der Datenbank geladen, Abgleich alle ${SYNC_HOURS} h`);
   const s = await SyncStatus.findOne({ _singleton: true }).lean();
   const alt = !s?.beendetAm || Date.now() - new Date(s.beendetAm).getTime() > SYNC_HOURS * 3600_000;
-  if (n === 0 || alt) setTimeout(() => sync('Serverstart'), 3000);
+  // Neue Felder (Artikelgruppe/Hersteller für Aktionsrabatte) noch nicht im Index → sofort abgleichen
+  const ohneGruppe = n > 0 && (await Artikel.countDocuments({ gruppeNr: { $exists: false } })) > 0;
+  if (n === 0 || alt || ohneGruppe) setTimeout(() => sync('Serverstart'), 3000);
   if (_timer) clearInterval(_timer);
   _timer = setInterval(() => sync('automatisch'), SYNC_HOURS * 3600_000);
   _timer.unref?.();
 };
 
-module.exports = { init, sync, status, suche };
+/** Stammdaten eines Artikels aus dem Index (oder null) */
+const stamm = (nr) => _stamm.get(nr) || null;
+
+module.exports = { init, sync, status, suche, stamm };
