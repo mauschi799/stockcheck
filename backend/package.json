@@ -1,6 +1,6 @@
 {
   "name": "stockcheck-backend",
-  "version": "1.7.3",
+  "version": "1.7.4",
   "description": "Stockcheck – Bestandsabfrage aus SelectLine",
   "main": "src/server.js",
   "scripts": {

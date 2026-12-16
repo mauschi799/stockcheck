@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stockcheck – Crashkurs für Mitarbeiter</title>
+<style>
+  :root { --orange: #f97316; --orange-hell: #fff7ed; --tinte: #0f172a; --grau: #475569; --linie: #e2e8f0; --gruen: #15803d; --gruen-hell: #f0fdf4; --rot: #b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--tinte); background: #f8fafc; }
+  main { max-width: 760px; margin: 0 auto; padding: 0 18px 60px; }
+  header.titel { background: var(--tinte); color: #fff; padding: 34px 18px 30px; }
+  header.titel div { max-width: 760px; margin: 0 auto; }
+  header.titel .marke { display: inline-block; background: var(--orange); color: #fff; font-weight: 700; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; padding: 3px 10px; border-radius: 99px; }
+  header.titel h1 { margin: 12px 0 6px; font-size: 30px; line-height: 1.15; }
+  header.titel p { margin: 0; color: #cbd5e1; }
+  nav.inhalt { background: #fff; border: 1px solid var(--linie); border-radius: 16px; padding: 14px 18px; margin: 22px 0 8px; }
+  nav.inhalt strong { display: block; margin-bottom: 6px; }
+  nav.inhalt ol { margin: 0; padding-left: 22px; columns: 2; column-gap: 28px; }
+  nav.inhalt a { color: var(--tinte); }
+  section { margin-top: 38px; }
+  h2 { font-size: 23px; line-height: 1.25; margin: 0 0 10px; display: flex; gap: 10px; align-items: baseline; }
+  h2 .nr { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--orange); color: #fff; font-size: 17px; display: inline-flex; align-items: center; justify-content: center; transform: translateY(-2px); }
+  h3 { font-size: 18px; margin: 22px 0 6px; }
+  p { margin: 0 0 10px; }
+  ul, ol { margin: 0 0 12px; padding-left: 22px; }
+  li { margin: 3px 0; }
+  .zweispaltig { display: grid; grid-template-columns: 250px 1fr; gap: 24px; align-items: start; margin-top: 14px; }
+  .zweispaltig.rechts { grid-template-columns: 1fr 250px; }
+  .zweispaltig.rechts figure { order: 2; }
+  figure { margin: 0; }
+  figure img { width: 100%; display: block; border-radius: 22px; border: 6px solid var(--tinte); box-shadow: 0 8px 24px rgba(15,23,42,.18); background: #fff; }
+  figure.blatt img { border-radius: 6px; border: 1px solid var(--linie); }
+  figcaption { font-size: 13px; color: var(--grau); text-align: center; margin-top: 6px; }
+  .tipp, .achtung, .wichtig { border-radius: 14px; padding: 12px 16px; margin: 14px 0; font-size: 16px; }
+  .tipp { background: var(--gruen-hell); border: 1px solid #bbf7d0; }
+  .achtung { background: #fef2f2; border: 1px solid #fecaca; }
+  .wichtig { background: var(--orange-hell); border: 1px solid #fed7aa; }
+  .tipp b:first-child, .achtung b:first-child, .wichtig b:first-child { display: block; margin-bottom: 2px; }
+  .knopf { display: inline-block; padding: 0 8px; border-radius: 7px; background: var(--orange); color: #fff; font-weight: 600; font-size: 15px; white-space: nowrap; }
+  .knopf.weiss { background: #fff; color: var(--tinte); border: 1px solid #cbd5e1; }
+  .streich { color: var(--rot); background: #fef2f2; text-decoration: line-through; padding: 0 5px; border-radius: 5px; }
+  .gruen { color: var(--gruen); background: #dcfce7; font-weight: 700; padding: 0 5px; border-radius: 5px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 14px; font-size: 16px; background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid var(--linie); }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--linie); vertical-align: top; }
+  th { background: #f1f5f9; font-size: 14px; }
+  tr:last-child td { border-bottom: none; }
+  .schritte { counter-reset: s; list-style: none; padding: 0; }
+  .schritte > li { counter-increment: s; position: relative; padding-left: 38px; margin: 10px 0; }
+  .schritte > li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--orange); color: var(--orange); font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center; }
+  footer { margin-top: 50px; padding-top: 14px; border-top: 1px solid var(--linie); color: var(--grau); font-size: 14px; }
+  @media (max-width: 640px) {
+    body { font-size: 16.5px; }
+    header.titel h1 { font-size: 26px; }
+    nav.inhalt ol { columns: 1; }
+    .zweispaltig, .zweispaltig.rechts { grid-template-columns: 1fr; }
+    .zweispaltig.rechts figure { order: 0; }
+    figure { max-width: 270px; margin: 0 auto; }
+    figure.blatt { max-width: 100%; }
+  }
+  @media print {
+    @page { size: A4; margin: 14mm 14mm 16mm; }
+    body { background: #fff; font-size: 11pt; }
+    header.titel { padding: 16px 0 14px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    main { padding: 0; max-width: none; }
+    section { break-inside: auto; margin-top: 22px; }
+    h2, h3 { break-after: avoid; }
+    .zweispaltig { grid-template-columns: 42mm 1fr; gap: 7mm; break-inside: avoid; }
+    .zweispaltig.rechts { grid-template-columns: 1fr 42mm; }
+    section > h2 { break-inside: avoid; break-after: avoid; page-break-after: avoid; }
+    figure.blatt { max-width: 125mm !important; }
+    figure img { border-width: 4px; box-shadow: none; }
+    .tipp, .achtung, .wichtig, table { break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .knopf, .streich, .gruen, h2 .nr { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    nav.inhalt a { text-decoration: none; }
+    .neue-seite { break-before: page; }
+  }
+</style>
+</head>
+<body>
+
+<header class="titel"><div>
+  <span class="marke">Crashkurs</span>
+  <h1>Stockcheck in 10 Minuten</h1>
+  <p>Bestände prüfen, Aktionspreise sehen und Verkaufsscheine für die Kasse schreiben – am Handy, Tablet oder PC.</p>
+</div></header>
+
+<main>
+
+<nav class="inhalt">
+  <strong>Inhalt</strong>
+  <ol>
+    <li><a href="#start">Anmelden &amp; aufs Handy legen</a></li>
+    <li><a href="#menue">Das Menü</a></li>
+    <li><a href="#suche">Artikel suchen</a></li>
+    <li><a href="#artikel">Die Artikelseite</a></li>
+    <li><a href="#seriennummern">Seriennummern</a></li>
+    <li><a href="#aktion">Aktion &amp; Aktionspreise</a></li>
+    <li><a href="#verkaufsschein">Verkaufsschein schreiben</a></li>
+    <li><a href="#ausdruck">Der Ausdruck</a></li>
+    <li><a href="#liste">Verkaufsscheine finden &amp; stornieren</a></li>
+    <li><a href="#fragen">Häufige Fragen</a></li>
+  </ol>
+</nav>
+
+<div class="wichtig"><b>Das Wichtigste in drei Sätzen</b>
+Stockcheck zeigt die Bestände live aus SelectLine – ändern kann man dort nichts. Der Verkaufsschein ist ein Auftragszettel für die Kasse: Der Kunde nimmt ihn mit, die Kasse bucht danach in SelectLine. Aktionspreise gelten nur in Stockcheck und auf dem Verkaufsschein – an der Kasse bitte den Preis vom Verkaufsschein übernehmen.</div>
+
+<!-- 1 -->
+<section id="start">
+  <h2><span class="nr">1</span>Anmelden &amp; aufs Handy legen</h2>
+  <ul class="schritte">
+    <li>Im <b>Firmen-WLAN</b> im Browser <b>stock.maxgas.de</b> öffnen. Von außerhalb (mobile Daten, Zuhause) ist Stockcheck nicht erreichbar.</li>
+    <li>Mit deinem <b>Benutzernamen</b> und deiner <b>4-stelligen PIN</b> anmelden. Die PIN bekommst du vom Chef bzw. Administrator. Unter <b>Mein Konto</b> kannst du sie selbst ändern.</li>
+    <li>Als App auf den Home-Bildschirm legen – dann startet Stockcheck mit einem Tipp wie eine normale App:
+      <ul>
+        <li><b>iPhone / iPad (Safari):</b> Teilen-Symbol <span class="knopf weiss">□↑</span> → „Zum Home-Bildschirm“.</li>
+        <li><b>Android (Chrome):</b> Menü <span class="knopf weiss">⋮</span> → „Zum Startbildschirm hinzufügen“ bzw. „App installieren“.</li>
+      </ul>
+    </li>
+  </ul>
+  <div class="tipp"><b>Tipp</b>Auf dem Tablet im Querformat und am PC steht das Menü immer links. Auf dem Handy öffnest du es oben links mit <span class="knopf weiss">☰</span>.</div>
+</section>
+
+<!-- 2 -->
+<section id="menue">
+  <h2><span class="nr">2</span>Das Menü</h2>
+  <div class="zweispaltig">
+    <figure><img src="bilder/01-menue.jpg" alt="Geöffnetes Menü"><figcaption>Menü auf dem Handy</figcaption></figure>
+    <div>
+      <table>
+        <tr><th>Punkt</th><th>Wofür?</th></tr>
+        <tr><td><b>Bestandsabfrage</b></td><td>Artikel suchen und Bestand je Lager sehen – die Startseite.</td></tr>
+        <tr><td><b>Merkliste</b></td><td>Artikel, die du oft prüfst. In der Artikelansicht mit dem Stern <span class="knopf weiss">☆</span> merken.</td></tr>
+        <tr><td><b>AKTION</b></td><td>Nur während einer Aktion sichtbar: alle Artikel aus der Aktionsliste mit Aktionspreis.</td></tr>
+        <tr><td><b>Verkaufsschein</b></td><td>Alle Verkaufsscheine ansehen, suchen und neue anlegen.</td></tr>
+        <tr><td><b>Mein Konto</b></td><td>PIN ändern.</td></tr>
+        <tr><td><b>Anleitung</b></td><td>Diese Anleitung – ganz unten im Menü.</td></tr>
+      </table>
+      <p>Ganz unten im Menü siehst du, mit wem du angemeldet bist. Daneben meldest du dich ab – das bitte auf <b>gemeinsam genutzten Tablets</b> nach der Schicht tun.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="suche">
+  <h2><span class="nr">3</span>Artikel suchen</h2>
+  <div class="zweispaltig">
+    <figure><img src="bilder/03-suche.jpg" alt="Suche nach rouge findet Rogue-Grills"><figcaption>„rouge“ findet trotzdem die Rogue-Grills</figcaption></figure>
+    <div>
+      <p>Einfach ins Suchfeld tippen – die Treffer erscheinen sofort. Gesucht wird in:</p>
+      <ul>
+        <li><b>Artikelnummer</b> (z. B. <i>RPS425RSIBPSS-2</i>)</li>
+        <li><b>Bezeichnung</b> (z. B. <i>Rogue 425</i>, <i>Grillkohle</i>)</li>
+        <li><b>EAN / Barcode-Nummer</b></li>
+      </ul>
+      <p><b>Tippfehler sind okay:</b> Findet Stockcheck nichts Exaktes, zeigt es ähnliche Artikel („möglicher Tippfehler“).</p>
+      <p>Jede Zeile zeigt rechts den <b>verfügbaren Bestand</b> (grün = vorhanden) und darunter den Preis – während einer Aktion mit <span class="streich">Streichpreis</span> und <span class="gruen">Aktionspreis</span>.</p>
+      <p>Ohne Suchbegriff siehst du <b>Zuletzt angesehen</b> – praktisch, wenn der Kunde nochmal nachfragt.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section id="artikel">
+  <h2><span class="nr">4</span>Die Artikelseite</h2>
+  <div class="zweispaltig">
+    <figure><img src="bilder/04-artikel.jpg" alt="Artikelseite mit Aktionspreis und Beständen"><figcaption>Artikel mit Aktionspreis</figcaption></figure>
+    <div>
+      <h3>Die vier Zahlen</h3>
+      <table>
+        <tr><td><b>Verfügbar</b></td><td>Das, was du wirklich verkaufen kannst. <b>Darauf kommt es an.</b></td></tr>
+        <tr><td><b>Lagerbestand</b></td><td>Was physisch im Lager liegt.</td></tr>
+        <tr><td><b>Reserviert</b></td><td>Schon für Aufträge vorgemerkt.</td></tr>
+        <tr><td><b>Bestellt</b></td><td>Beim Lieferanten bestellt, noch nicht da.</td></tr>
+      </table>
+      <p>Darunter steht <b>Bestand je Lager</b> – so siehst du, ob die Ware im Hauptlager, im Laden oder in einer Filiale liegt.</p>
+      <h3>Die drei Knöpfe oben rechts</h3>
+      <ul>
+        <li><span class="knopf weiss">☆</span> <b>Merken</b> – auf die Merkliste setzen</li>
+        <li><span class="knopf weiss">📋</span> <b>Verkaufsschein</b> – neuen Verkaufsschein mit diesem Artikel starten</li>
+        <li><span class="knopf">⟳</span> <b>Aktualisieren</b> – Bestand frisch aus SelectLine holen (sonst bis zu 30 Sekunden alt)</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section id="seriennummern">
+  <h2><span class="nr">5</span>Seriennummern</h2>
+  <div class="zweispaltig rechts">
+    <figure><img src="bilder/05-seriennummern.jpg" alt="Seriennummern je Lager"><figcaption>Seriennummern mit Hinweisen</figcaption></figure>
+    <div>
+      <p>Bei Grills &amp; Co. mit Seriennummer siehst du unter jedem Lager jede einzelne Nummer:</p>
+      <ul>
+        <li><b>Roter Hinweis „Verkaufsschein 2026-…“</b>: Dieses Gerät steht schon auf einem Verkaufsschein – also wahrscheinlich schon verkauft oder reserviert. Antippen öffnet den Schein.</li>
+        <li><b>Gelber Hinweis</b> (z. B. „B-WARE – beschädigt“, „Ausstellung“): Bemerkung aus SelectLine. Vor dem Verkauf mit dem Kunden klären!</li>
+        <li><span class="knopf weiss">Verkaufen</span> startet direkt einen Verkaufsschein mit <b>genau dieser Seriennummer</b> und diesem Lager.</li>
+      </ul>
+      <p>Über das Suchfeld <i>„Seriennummer oder Bemerkung suchen“</i> findest du ein bestimmtes Gerät schnell.</p>
+      <div class="achtung"><b>Achtung</b>Bitte immer das Gerät verkaufen, dessen Seriennummer auf dem Verkaufsschein steht – sonst stimmt der Bestand in SelectLine nicht mehr.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section id="aktion">
+  <h2><span class="nr">6</span>Aktion &amp; Aktionspreise</h2>
+  <div class="zweispaltig">
+    <figure><img src="bilder/06-aktion.jpg" alt="AKTION-Seite mit Aktionsgrills"><figcaption>Menüpunkt AKTION</figcaption></figure>
+    <div>
+      <p>Läuft eine Aktion (z. B. <b>XXL MEGASALE vom 16.12. bis 20.12.2026</b>), passiert automatisch Folgendes:</p>
+      <ul>
+        <li>Im Menü erscheint <b>AKTION</b> mit allen Artikeln aus der Aktionsliste. Das Suchfeld dort sucht <b>nur</b> in den Aktionsartikeln.</li>
+        <li>Überall steht der Preis so da: <span class="streich">1.649,00 €</span> <span class="gruen">1.199,00 €</span> – rot durchgestrichen der Normalpreis, grün der gültige Aktionspreis.</li>
+        <li>Das <b>Grillzubehör von All'Grill und Camp Chef</b> ist um 20 % reduziert. Es steht nicht unter AKTION, zeigt den reduzierten Preis aber in der Suche, auf der Artikelseite und auf dem Verkaufsschein.</li>
+        <li>Nach dem letzten Aktionstag verschwinden alle Aktionspreise von allein.</li>
+      </ul>
+      <div class="wichtig"><b>Wichtig für die Kasse</b>Die Aktionspreise stehen <b>nicht</b> in SelectLine. Deshalb steht auf jedem Verkaufsschein mit Aktionspreis: „Kasse bitte die Preise laut Verkaufsschein übernehmen“.</div>
+      <div class="achtung"><b>Aussteller-Modelle</b>Bei den neuesten Modellen ist nur das Ausstellungsstück reduziert. Diese Geräte zeigen in Stockcheck den <b>normalen Preis</b> – der Aussteller-Preis hängt von Hand am Gerät.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section id="verkaufsschein">
+  <h2><span class="nr">7</span>Verkaufsschein schreiben</h2>
+  <p>So startest du einen Verkaufsschein – alle drei Wege führen zum selben Formular:</p>
+  <ul>
+    <li>Menü <b>Verkaufsschein</b> → <span class="knopf">+ Neu</span></li>
+    <li>auf der Artikelseite <span class="knopf weiss">📋</span></li>
+    <li>bei einer Seriennummer <span class="knopf weiss">Verkaufen</span> (am schnellsten – Seriennummer und Lager sind schon eingetragen)</li>
+  </ul>
+
+  <h3>Schritt 1 – Kunde</h3>
+  <div class="zweispaltig">
+    <figure><img src="bilder/07-kunde.jpg" alt="Kundendaten im Formular"><figcaption>Kundendaten</figcaption></figure>
+    <div>
+      <ul>
+        <li><b>Name</b> ist Pflicht.</li>
+        <li><b>Straße, PLZ und Ort</b> – bei Lieferung Pflicht.</li>
+        <li><b>Telefon</b> (oder E-Mail) – bei Lieferung Pflicht, damit der Fahrer den Kunden erreicht. Bei Abholung sehr empfehlenswert, um Bescheid zu geben, wenn die Ware da ist.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Schritt 2 – Artikel</h3>
+  <div class="zweispaltig rechts">
+    <figure><img src="bilder/08-position.jpg" alt="Artikelposition mit Seriennummer, Übergabe und Preis"><figcaption>Eine Artikelposition</figcaption></figure>
+    <div>
+      <ul>
+        <li><b>Weitere Artikel</b> über das Feld <i>„Weiteren Artikel hinzufügen“</i> suchen – z. B. Abdeckhaube oder Zubehör.</li>
+        <li><b>Seriennummer</b> aus der Liste wählen – die Liste zeigt die verfügbaren Geräte mit Lager.</li>
+        <li><b>Übergabe</b> je Artikel antippen:
+          <ul>
+            <li><b>Abholung</b> – Kunde holt später ab (Ware wird bereitgelegt bzw. bestellt)</li>
+            <li><b>Lieferung</b> – wir liefern; die Lieferpauschale kommt als Position dazu, ein Wunschtermin ist möglich (frühestens in einer Woche, kein Wochenende/Feiertag)</li>
+            <li><b>Mitnahme</b> – Kunde nimmt es sofort mit</li>
+          </ul>
+        </li>
+        <li><b>Preis</b> kommt automatisch aus SelectLine bzw. aus der Aktion. Er lässt sich überschreiben, z. B. bei einem vereinbarten Rabatt.</li>
+        <li><b>Freie Position</b> für alles, was es in SelectLine nicht gibt.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Schritt 3 – Zustand der Ware</h3>
+  <div class="zweispaltig">
+    <figure><img src="bilder/09-zustand.jpg" alt="Zustand der Ware mit Aussteller und Mängeln"><figcaption>Aussteller mit eingetragenem Mangel</figcaption></figure>
+    <div>
+      <table>
+        <tr><td><b>Karton</b></td><td>Ist immer schon angekreuzt: Ware neu im Karton.</td></tr>
+        <tr><td><b>Aufbau</b></td><td>Wir bauen auf. Die Aufbaupauschale kommt automatisch als Position dazu.</td></tr>
+        <tr><td><b>Aussteller</b></td><td>Der Kunde kauft das Ausstellungsstück.</td></tr>
+      </table>
+      <p>Wer Aufbau oder Aussteller ankreuzt, nimmt den Karton-Haken automatisch weg.</p>
+      <div class="wichtig"><b>Bei Ausstellern</b>Trag die sichtbaren Mängel möglichst genau ein – z. B. „Kratzer am Deckel links, Delle an der Seitenablage“. Lässt du das Feld leer, stehen auf dem Ausdruck zwei Leerzeilen zum Ausfüllen mit Kugelschreiber. Der Kunde unterschreibt diesen Teil.</div>
+      <p><b>Notiz</b>: alles Weitere für Kasse oder Lager – steht auf dem Ausdruck.</p>
+    </div>
+  </div>
+
+  <h3>Schritt 4 – Speichern &amp; drucken</h3>
+  <div class="zweispaltig rechts">
+    <figure><img src="bilder/10-adresse.jpg" alt="Hinweis: Adresse bitte prüfen"><figcaption>Adresse nicht gefunden</figcaption></figure>
+    <div>
+      <ul class="schritte">
+        <li>Unten rechts <span class="knopf">Speichern</span> antippen.</li>
+        <li>Stockcheck prüft die Adresse. Kennt es die Straße nicht, kommt <b>„Adresse bitte prüfen“</b>: kurz mit dem Kunden abgleichen, dann <span class="knopf weiss">Ändern</span> oder <span class="knopf">Adresse korrekt</span>.</li>
+        <li>Fehlt etwas Wichtiges (z. B. Abholung/Lieferung/Mitnahme oder bei Lieferung die Adresse), zeigt Stockcheck rot an, was noch fehlt.</li>
+        <li>Nach dem Speichern bekommt der Schein eine Nummer (z. B. <b>2026-0017</b>). Dann <span class="knopf">Jetzt drucken</span>.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="zweispaltig">
+    <figure><img src="bilder/11-gespeichert.jpg" alt="Verkaufsschein gespeichert"><figcaption>Gespeichert – jetzt drucken</figcaption></figure>
+    <div>
+      <p>Der Verkaufsschein lässt sich später noch ändern: öffnen, ändern, <span class="knopf">Speichern</span>, neu drucken.</p>
+      <p>Der Hinweis <b>„Noch nicht mit SelectLine abgeglichen“</b> ist normal: Stockcheck prüft stündlich, ob die Kasse die Seriennummer schon verkauft hat. Danach steht der Schein auf „Verkauft“.</p>
+      <div class="tipp"><b>iPhone / iPad als App</b>„Drucken“ öffnet den Schein im selben Fenster. Über <span class="knopf weiss">Zurück</span> kommst du wieder zum Verkaufsschein.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section id="ausdruck">
+  <h2><span class="nr">8</span>Der Ausdruck</h2>
+  <figure class="blatt" style="max-width:520px;margin:10px auto 14px"><img src="bilder/12-ausdruck.jpg" alt="Gedruckter Verkaufsschein mit Aussteller-Hinweis"><figcaption>Verkaufsschein – hier ein Aussteller zum Aktionspreis</figcaption></figure>
+  <ul>
+    <li><b>Kunde gibt den Schein an der Kasse ab.</b> Dort wird mit dem Preis vom Verkaufsschein kassiert.</li>
+    <li><b>Zustand</b>: „Karton“ normal umrandet, <b>Aufbau</b> und <b>Aussteller</b> dunkel hervorgehoben – fällt sofort auf.</li>
+    <li>Bei Aktionsartikeln: Normalpreis rot durchgestrichen, darunter der Aktionspreis.</li>
+    <li>Bei Ausstellern: Kasten <b>„Ausstellungsstück – gekauft wie gesehen“</b> mit den bekannten Mängeln. <b>Der Kunde unterschreibt dort.</b></li>
+    <li>Unten die <b>Abhak-Felder</b> (Bezahlt, Ware im Haus, Kunde informiert, Abgeholt bzw. Geliefert) mit Datum und Kürzel – so weiß jeder, wo der Auftrag steht.</li>
+  </ul>
+  <div class="achtung"><b>Aussteller ohne Unterschrift?</b>Ohne Unterschrift kann der Kunde später Kratzer reklamieren, die schon beim Kauf da waren. Also: Mängel eintragen, Kunde unterschreibt, Schein aufheben.</div>
+</section>
+
+<!-- 9 -->
+<section id="liste">
+  <h2><span class="nr">9</span>Verkaufsscheine finden &amp; stornieren</h2>
+  <div class="zweispaltig">
+    <figure><img src="bilder/13-liste.jpg" alt="Liste der Verkaufsscheine mit Filtern"><figcaption>Alle Verkaufsscheine</figcaption></figure>
+    <div>
+      <p>Unter <b>Verkaufsschein</b> stehen alle Scheine, die neuesten oben.</p>
+      <ul>
+        <li><b>Suche</b> nach Nummer, Kunde, Telefon, E-Mail oder Seriennummer.</li>
+        <li><b>Filter</b>: Meine · Heute · Lieferungen · Noch nicht verkauft · Verkauft.</li>
+        <li>Lieferungen zeigen den <b>Liefertermin</b> blau.</li>
+        <li>Das Drucker-Symbol rechts druckt den Schein direkt nochmal.</li>
+      </ul>
+      <h3>Stornieren</h3>
+      <ul class="schritte">
+        <li>Verkaufsschein öffnen.</li>
+        <li>Unten <span class="knopf weiss">⊘</span> <b>Stornieren</b> antippen.</li>
+        <li>Im Fenster in der Mitte mit <b>„Ja, stornieren“</b> bestätigen.</li>
+      </ul>
+      <p>Der Schein bleibt durchgestrichen in der Liste und lässt sich mit <b>Wiederherstellen</b> zurückholen. Ändern und stornieren können nur der Ersteller und Administratoren.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 10 -->
+<section id="fragen">
+  <h2><span class="nr">10</span>Häufige Fragen</h2>
+  <h3>Stockcheck lädt nicht oder zeigt einen Fehler.</h3>
+  <p>Bist du im Firmen-WLAN? Von außerhalb geht es nicht. Sonst Seite neu laden bzw. die App einmal schließen und neu öffnen.</p>
+  <h3>Der Bestand stimmt nicht mit dem Regal überein.</h3>
+  <p>Auf der Artikelseite <span class="knopf">⟳</span> antippen – dann kommt der Stand frisch aus SelectLine. Stimmt es dann immer noch nicht, bitte dem Lager bzw. der Buchhaltung Bescheid geben: Stockcheck zeigt nur an, was in SelectLine steht.</p>
+  <h3>Ich habe mich vertan – kann ich den Verkaufsschein ändern?</h3>
+  <p>Ja: öffnen, ändern, speichern, neu drucken. Den alten Ausdruck wegwerfen.</p>
+  <h3>Kann ich in Stockcheck etwas in SelectLine kaputt machen?</h3>
+  <p>Nein. Stockcheck liest aus SelectLine nur – gebucht wird ausschließlich an der Kasse.</p>
+  <h3>Ich habe meine PIN vergessen.</h3>
+  <p>Beim Administrator melden – er setzt eine neue.</p>
+</section>
+
+<footer>Stockcheck · Crashkurs für Mitarbeiter · Stand Dezember 2026 · Die Bilder zeigen Beispieldaten aus einer Testumgebung.</footer>
+</main>
+</body>
+</html>

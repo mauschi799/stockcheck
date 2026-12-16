@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { PackageSearch, Search, Star, Users, ScrollText, Settings, LogOut, Paintbrush, Terminal, Menu, X, ChevronDown, Info, Database, ClipboardList, Tag } from 'lucide-react';
+import { PackageSearch, Search, Star, Users, ScrollText, Settings, LogOut, Paintbrush, Terminal, Menu, X, ChevronDown, Info, Database, ClipboardList, Tag, BookOpen } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 import { useBrandStore } from '../../store/brandStore';
 import { authApi, stockApi } from '../../api';
@@ -166,6 +166,17 @@ export default function Layout() {
               </div>
             );
           })}
+          {/* Bebilderte Kurzanleitung (statische Seite, öffnet in eigenem Tab) */}
+          <a
+            href="/anleitung/index.html"
+            target="_blank"
+            rel="noopener"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all hover:text-white"
+            style={{ color: colors.sidebarText }}
+          >
+            <BookOpen className="w-4 h-4 flex-shrink-0" />
+            <span className="flex-1">Anleitung</span>
+          </a>
         </nav>
 
         {/* User */}

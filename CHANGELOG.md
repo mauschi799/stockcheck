@@ -5,6 +5,11 @@ Jede ausgelieferte Version bekommt einen Eintrag. Die App liest diese Datei unte
 
 Format: `## [Version] - Datum`, darunter optional `### Kategorie` und Stichpunkte mit `- `.
 
+## [1.7.4] - 2026-12-16
+
+### Neu
+- Bebilderte Kurzanleitung für Mitarbeiter: im Menü unter „Anleitung“. Erklärt Suche, Artikelseite, Seriennummern, Aktionspreise, Verkaufsschein, Ausdruck und Stornieren – fürs Handy gemacht.
+
 ## [1.7.3] - 2026-12-16
 
 ### Geändert
